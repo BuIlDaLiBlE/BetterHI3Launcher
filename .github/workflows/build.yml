@@ -20,9 +20,6 @@ on:
         options:
           - Debug
           - Release
-  pull_request:
-    branches:
-      - dev
   push:
     branches-ignore:
       - master
