@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Threading;
@@ -65,22 +65,21 @@ namespace BetterHI3Launcher
 			});
 			try
 			{
-				tracker.NewFile();
+				var elapsed = System.Diagnostics.Stopwatch.StartNew();
 				var eta_calc = new ETACalculator();
 				var download = new DownloadPauseable(OnlineVersionInfo["launcher_info"]["url"], App.LauncherArchivePath);
 				download.Start();
 				while(!download.Done)
 				{
-					tracker.SetProgress(download.BytesWritten, download.ContentLength);
 					eta_calc.Update((float)download.BytesWritten / download.ContentLength);
 					Dispatcher.Invoke(() =>
 					{
-						var progress = tracker.GetProgress();
+						var progress = download.ContentLength > 0 ? (double)download.BytesWritten / download.ContentLength : 0;
 						DownloadProgressBar.Value = progress;
 						TaskbarItemInfo.ProgressValue = progress;
 						DownloadProgressText.Text = $"{App.TextStrings["progresstext_updating_launcher"].TrimEnd('.')} {Math.Round(progress * 100)}% ({BpUtility.ToBytesCount(download.BytesWritten)}/{BpUtility.ToBytesCount(download.ContentLength)})";
 						DownloadETAText.Text = string.Format(App.TextStrings["progresstext_eta"], eta_calc.ETR.ToString("hh\\:mm\\:ss"));
-						DownloadSpeedText.Text = $"{App.TextStrings["label_download_speed"]} {tracker.GetBytesPerSecondString()}";
+						DownloadSpeedText.Text = $"{App.TextStrings["label_download_speed"]} {BpUtility.ToBytesCount((long)(download.BytesWritten / Math.Max(0.001, elapsed.Elapsed.TotalSeconds)))}/s";
 					});
 					Thread.Sleep(500);
 				}

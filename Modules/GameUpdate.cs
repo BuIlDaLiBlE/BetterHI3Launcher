@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -13,7 +13,6 @@ using System.Windows.Media.Imaging;
 using BetterHI3Launcher.Config;
 using BetterHI3Launcher.Utility;
 using BetterHI3Launcher.Utility.Json;
-using Hi3Helper.Http;
 using IniParser;
 using IniParser.Model;
 using Microsoft.Win32;
@@ -61,7 +60,7 @@ namespace BetterHI3Launcher
 							var data = parser.ReadFile(game_config_ini_file);
 							if(data["General"]["game_version"] != null)
 							{
-								if(data["General"]["game_version"] == HYPGamePackageData["main"]["major"]["version"].ToString())
+								if(data["General"]["game_version"] == HYPGamePackageData["main"]["major"]["version"].ToString() && (LocalVersionInfo.GameInfo?.IsInstalled ?? false))
 								{
 									(LocalVersionInfo.GameInfo ??= new GameInfo()).IsInstalled = true;
 								}
@@ -85,13 +84,6 @@ namespace BetterHI3Launcher
 						else if(game_needs_update != 0)
 						{
 							PatchDownload = false;
-							if(game_needs_update == 2 && Mirror == HI3Mirror.miHoYo)
-							{
-								var url = HYPGamePackageData["main"]["patches"][PatchDownloadInt]["game_pkgs"][0]["url"].ToString();
-								GameArchiveName = BpUtility.GetFileNameFromUrl(url);
-								GameArchivePath = Path.Combine(GameInstallPath, GameArchiveName);
-								PatchDownload = true;
-							}
 							Log("The game requires an update!");
 							Status = LauncherStatus.UpdateAvailable;
 						}
@@ -149,10 +141,10 @@ namespace BetterHI3Launcher
 						{
 							Dispatcher.Invoke(() =>
 							{
-								if(HYPGamePackageData["pre_download"]["major"] != default)
+								if(SophonPreloadAvailable)
 								{
-									var path = Path.Combine(GameInstallPath, BpUtility.GetFileNameFromUrl(HYPGamePackageData["pre_download"]["major"]["game_pkgs"][0]["url"].ToString()));
-									if(File.Exists(path))
+
+									if(File.Exists(PreloadMarker()))
 									{
 										PreloadButton.Visibility = Visibility.Collapsed;
 										PreloadCheckmark.Visibility = Visibility.Visible;
@@ -507,228 +499,6 @@ namespace BetterHI3Launcher
 			return -1;
 		}
 
-		private async Task DownloadGameFile()
-		{
-			try
-			{
-				string title;
-				long size = 0;
-				string url;
-				string md5;
-				bool abort = false;
-				if(Mirror == HI3Mirror.miHoYo)
-				{
-					title = GameArchiveName;
-					
-					if(!PatchDownload)
-					{
-						url = HYPGamePackageData["main"]["major"]["game_pkgs"][0]["url"];
-						md5 = HYPGamePackageData["main"]["major"]["game_pkgs"][0]["md5"];
-					}
-					else
-					{
-						url = HYPGamePackageData["main"]["patches"][PatchDownloadInt]["game_pkgs"][0]["url"];
-						md5 = HYPGamePackageData["main"]["patches"][PatchDownloadInt]["game_pkgs"][0]["md5"];
-					}
-				}
-				else
-				{
-					FileMetadata metadata = null;
-					DynamicJson game_archive = OnlineVersionInfo["game_info"]["mirror"]["bpnetwork"]["game_archive"];
-
-					switch (Server)
-					{
-						case HI3Server.GLB:
-							metadata = FetchFileMetadata(game_archive["global"]);
-							break;
-						case HI3Server.SEA:
-							metadata = FetchFileMetadata(game_archive["os"]);
-							break;
-						case HI3Server.CN:
-							metadata = FetchFileMetadata(game_archive["cn"]);
-							break;
-						case HI3Server.TW:
-							metadata = FetchFileMetadata(game_archive["tw"]);
-							break;
-						case HI3Server.KR:
-							metadata = FetchFileMetadata(game_archive["kr"]);
-							break;
-						case HI3Server.JP:
-							metadata = FetchFileMetadata(game_archive["jp"]);
-							break;
-					}
-					if(metadata == null)
-					{
-						return;
-					}
-					title = metadata.DownloadUrl;
-					url = metadata.DownloadUrl;
-					md5 = HYPGamePackageData["main"]["major"]["game_pkgs"][0]["md5"].ToString();
-					if(metadata.ModifiedDate < HYPGamePackageData["main"]["major"]["game_pkgs"][0]["last_modified"])
-					{
-						Status = LauncherStatus.Error;
-						Log("The selected mirror is outdated! Please use HoYoverse mirror for the time being.", true, 1);
-						new DialogWindow(App.TextStrings["msgbox_game_download_error_title"], App.TextStrings["msgbox_game_download_mirror_old_msg"]).ShowDialog();
-						Status = LauncherStatus.Ready;
-						GameUpdateCheck();
-						return;
-					}
-				}
-				md5 = md5.ToUpper();
-				GameArchiveTempPath = $"{GameArchivePath}_tmp";
-				Status = LauncherStatus.Downloading;
-				ProgressBar.IsIndeterminate = true;
-				if(File.Exists(GameArchivePath))
-				{
-					File.Move(GameArchivePath, GameArchiveTempPath);
-				}
-				if(!File.Exists(GameArchiveTempPath))
-				{
-					Log($"Starting to download game archive: {title} ({url})");
-					try
-					{
-						using(httpclient = new Http(true, 5, 1000, App.UserAgent))
-						{
-							httpprop = new HttpProp(url, GameArchiveTempPath);
-							token = new CancellationTokenSource();
-							httpclient.DownloadProgress += DownloadStatusChanged;
-							Dispatcher.Invoke(() =>
-							{
-								ProgressText.Text = string.Empty;
-								ProgressBar.Visibility = Visibility.Collapsed;
-								DownloadProgressBarStackPanel.Visibility = Visibility.Visible;
-								LaunchButton.IsEnabled = true;
-								LaunchButton.Content = App.TextStrings["button_cancel"];
-							});
-							await AssignAndRunHttpTaskOrThrow(httpclient.Download(httpprop.URL, httpprop.Out, httpprop.Thread, false, token.Token));
-							await AssignAndRunHttpTaskOrThrow(httpclient.Merge(token.Token));
-							httpclient.DownloadProgress -= DownloadStatusChanged;
-							Log("Successfully downloaded game archive");
-						}
-						Dispatcher.Invoke(() =>
-						{
-							ProgressText.Text = string.Empty;
-							DownloadProgressBarStackPanel.Visibility = Visibility.Collapsed;
-							LaunchButton.Content = App.TextStrings["button_launch"];
-						});
-					}
-					catch(OperationCanceledException)
-					{
-						httpclient.DownloadProgress -= DownloadStatusChanged;
-						return;
-					}
-				}
-
-				try
-				{
-					if(abort)
-					{
-						return;
-					}
-					await Task.Run(() =>
-					{
-						Log("Validating game archive...");
-						Status = LauncherStatus.Verifying;
-						string actual_md5 = BpUtility.CalculateMD5(GameArchiveTempPath);
-						if(actual_md5 == md5)
-						{
-							if(!File.Exists(GameArchivePath))
-							{
-								File.Move(GameArchiveTempPath, GameArchivePath);
-							}
-							else if(File.Exists(GameArchivePath) && size != 0 && new FileInfo(GameArchivePath).Length != size)
-							{
-								DeleteFile(GameArchivePath);
-								File.Move(GameArchiveTempPath, GameArchivePath);
-							}
-							Log("success!", false);
-						}
-						else
-						{
-							Status = LauncherStatus.Error;
-							Log($"Validation failed. Expected MD5: {md5}, got MD5: {actual_md5}.\nThis is most likely caused by a corrupted download. Please check your storage device for errors and use a stable Internet connection.", true, 1);
-							DeleteFile(GameArchiveTempPath);
-							abort = true;
-							Dispatcher.Invoke(() => {new DialogWindow(App.TextStrings["msgbox_verify_error_title"], App.TextStrings["msgbox_verify_error_1_msg"]).ShowDialog();});
-							Status = LauncherStatus.Ready;
-							GameUpdateCheck();
-						}
-						if(abort)
-						{
-							return;
-						}
-						uint skipped_files = 0;
-						using(var archive = new SevenZipExtractor(GameArchivePath))
-						{
-							uint unpacked_count = 0;
-							uint total_count = archive.FilesCount;
-
-							Log("Unpacking game archive...");
-							Status = LauncherStatus.Unpacking;
-							archive.FileExtractionFinished += (sender, args) =>
-							{
-								double progress = (unpacked_count + 1f) / total_count;
-								unpacked_count++;
-								Dispatcher.Invoke(() =>
-								{
-									DownloadProgressText.Text = string.Format(App.TextStrings["progresstext_unpacking_2"], unpacked_count, total_count, $"{progress * 100:0.00}");
-									DownloadProgressBar.Value = progress;
-									TaskbarItemInfo.ProgressValue = progress;
-								});
-							};
-							try
-							{
-								archive.ExtractArchive(GameInstallPath);
-							}
-							catch(IOException)
-							{
-								throw;
-							}
-							catch(Exception ex)
-							{
-								Log($"Failed to unpack file №{unpacked_count + 1}: {ex.Message}", true, 1);
-								skipped_files++;
-								total_count--;
-							}
-						}
-						if(skipped_files > 0)
-						{
-							DeleteFile(GameArchivePath);
-							throw new SevenZipArchiveException("Game archive is corrupted, please download again");
-						}
-						Log("success!", false);
-						DeleteFile(GameArchivePath);
-						Dispatcher.Invoke(() => 
-						{
-							PatchDownload = false;
-							WriteVersionInfo(false, true);
-							Log("Successfully installed the game");
-							FlashMainWindow();
-							GameUpdateCheck();
-						});
-					});
-				}
-				catch(Exception ex)
-				{
-					Status = LauncherStatus.Error;
-					Log($"Failed to install the game:\n{ex}", true, 1);
-					Dispatcher.Invoke(() =>
-					{
-						new DialogWindow(App.TextStrings["msgbox_install_error_title"], App.TextStrings["msgbox_install_error_msg"]).ShowDialog();
-						Status = LauncherStatus.Ready;
-						GameUpdateCheck();
-					});
-				}
-			}
-			catch(Exception ex)
-			{
-				Status = LauncherStatus.Error;
-				Log($"Failed to download the game:\n{ex}", true, 1);
-				new DialogWindow(App.TextStrings["msgbox_game_download_error_title"], App.TextStrings["msgbox_game_download_error_msg"]).ShowDialog();
-				Status = LauncherStatus.Ready;
-				GameUpdateCheck();
-			}
-		}
 
 		private void WriteVersionInfo(bool check_for_local_version = false, bool is_installed = false)
 		{
