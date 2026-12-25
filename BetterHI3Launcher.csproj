@@ -96,6 +96,8 @@
   <!-- Embedded Files (including ones from Fody) -->
   <ItemGroup>
     <EmbeddedResource Include="costura-win-x64\7zxa.dll" />
+    <EmbeddedResource Include="$(PkgHi3Helper_ZstdNet)\build\Lib\win-x64\libzstd.dll"
+                      LogicalName="costura-win-x64.libzstd.dll" />
   </ItemGroup>
 
   <ItemGroup>
@@ -138,6 +140,7 @@
   <ItemGroup>
     <Compile Remove="ThirdParty\**\*.cs" />
     <ProjectReference Include="ThirdParty\Hi3Helper.Sophon\Hi3Helper.Sophon.Universal.csproj" />
+    <PackageReference Include="Hi3Helper.ZstdNet" Version="1.7.1" GeneratePathProperty="true" ExcludeAssets="build" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
 </Project>

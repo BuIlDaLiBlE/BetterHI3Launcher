@@ -48,7 +48,7 @@
 	<ItemGroup>
 		<PackageReference Include="Google.Protobuf" Version="$(GoogleProtobufVersion)" />
 
-        <PackageReference Include="Hi3Helper.ZstdNet" Version="1.7.1" Condition="!$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))" />
+        <PackageReference Include="Hi3Helper.ZstdNet" Version="1.7.1" ExcludeAssets="build" Condition="!$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))" />
 		<PackageReference Include="SharpHPatchZ" Version="3.1.1" />
         <PackageReference Include="System.IO.Hashing" Version="10.0.16" />
     </ItemGroup>

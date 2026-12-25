@@ -56,12 +56,3 @@ jobs:
           name: BetterHI3Launcher
           path: bin\${{ env.BUILD_CONFIG }}\${{ env.TARGET_FRAMEWORK }}\BetterHI3Launcher.exe
           compression-level: 9
-
-      - name: Upload Sophon runtime files
-        uses: actions/upload-artifact@v4
-        with:
-          name: BetterHI3Launcher-Sophon-Runtime
-          path: |
-            bin/${{ env.BUILD_CONFIG }}/${{ env.TARGET_FRAMEWORK }}/BetterHI3Launcher.exe.config
-            bin/${{ env.BUILD_CONFIG }}/${{ env.TARGET_FRAMEWORK }}/Lib/
-          if-no-files-found: error
