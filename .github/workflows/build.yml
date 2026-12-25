@@ -41,8 +41,6 @@ jobs:
     steps:
       - name: Check out repo
         uses: actions/checkout@v4
-        with:
-          submodules: recursive
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
       - name: Build app

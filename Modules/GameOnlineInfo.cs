@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -37,88 +37,7 @@ namespace BetterHI3Launcher
 					break;
 			}
 
-			int attempts = 6;
-			int timeout_add = 2500;
-			for(int i = 0; i < attempts; i++)
-			{
-				if(i == attempts - 1)
-				{
-					Get(timeout_add);
-				}
-				else
-				{
-					try
-					{
-						Get(timeout_add);
-						break;
-					}
-					catch(HttpRequestException)
-					{
-						throw;
-					}
-					catch
-					{
-						Log($"HYP API connection error, attempt №{i + 2}...", true, 2);
-						timeout_add += 2500;
-					}
-				}
-			}
-			Dispatcher.Invoke(() =>
-			{
-				GameNameText.Text = GameFullName;
-				GameVersionText.Text = HYPGamePackageData["main"]["major"]["version"];
-			});
-			return;
-
-			void Get(int timeout)
-			{
-				using(HttpResponseMessage web_response = BpUtility.CreateWebRequest(url, HttpMethod.Get, timeout))
-				{
-					using (Stream web_response_stream = web_response.Content.ReadAsStreamAsync().Result)
-					{
-						JsonNode HYPResourceDataResponse = JsonNode.Parse(web_response_stream);
-						if (HYPResourceDataResponse?["retcode"]?.GetValue<int>() == 0)
-						{
-							if(HYPResourceDataResponse["data"] != null)
-							{
-								if(HYPResourceDataResponse["data"]["game_packages"]?.AsArray().Count > 0)
-								{
-									HYPGamePackageData = DynamicJson.Parse(HYPResourceDataResponse["data"]["game_packages"][0]?.ToJsonString() ?? "");
-									if (!(HYPGamePackageData["game"]["biz"].ToString()?.Contains("bh3") ?? false))
-									{
-										throw new HttpRequestException($"HYP response does not contain data about Honkai Impact 3rd, got biz: {HYPGamePackageData["game"]["biz"].ToString()}");
-									}
-									if(HYPGamePackageData["main"]["major"]["game_pkgs"].Node?.AsArray().Count == 0)
-									{
-										throw new HttpRequestException("HYP game archive data is missing in response");
-									}
-									GameArchiveName = BpUtility.GetFileNameFromUrl(HYPGamePackageData["main"]["major"]["game_pkgs"][0]["url"].ToString());
-								}
-								else
-								{
-									throw new HttpRequestException("HYP game data is missing in response");
-								}
-							}
-							else
-							{
-								throw new HttpRequestException("HYP data is missing in response");
-							}
-						}
-						else
-						{
-							throw new HttpRequestException($"HYP response error: {HYPResourceDataResponse?["message"]}");
-						}
-					}
-				}
-
-				using (var web_response =
-					   BpUtility.CreateWebRequest(HYPGamePackageData["main"]["major"]["game_pkgs"][0]["url"].ToString(),
-												  HttpMethod.Head,
-												  timeout))
-				{
-					HYPGamePackageData["main"]["major"]["game_pkgs"][0].TrySetValue("last_modified", web_response.Content.Headers.LastModified ?? default);
-				}
-			}
+			FetchSophonMetadata(url);
 		}
 
 		private FileMetadata FetchFileMetadata(string url)

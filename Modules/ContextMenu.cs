@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -117,87 +117,13 @@ namespace BetterHI3Launcher
 			DownloadGameCache(game_language);
 		}
 
-		private async Task CM_Repair_Click(object sender, RoutedEventArgs e)
-		{
-			if(Status != LauncherStatus.Ready)
-			{
-				return;
-			}
-			if(LegacyBoxActive)
-			{
-				return;
-			}
-
-			Status = LauncherStatus.CheckingUpdates;
-			Dispatcher.Invoke(() => {ProgressText.Text = App.TextStrings["progresstext_fetching_hashes"];});
-			Log("Fetching repair data...");
-			try
-			{
-				string server;
-				switch((int)Server)
-				{
-					case 0:
-						server = "global";
-						break;
-					case 1:
-						server = "os";
-						break;
-					case 2:
-						server = "cn";
-						break;
-					case 3:
-						server = "tw";
-						break;
-					case 4:
-						server = "kr";
-						break;
-					case 5:
-						server = "jp";
-						break;
-					default:
-						throw new NotSupportedException("This server is not supported.");
-				}
-				var web_client = new BpWebClient();
-				await Task.Run(() =>
-				{
-					OnlineRepairInfo = DynamicJson.Parse(web_client.DownloadString($"{OnlineVersionInfo["launcher_info"]["links"]["repair"]}={server}"));
-				});
-				if (OnlineRepairInfo["status"] == "success")
-				{
-					Log("success!", false);
-					OnlineRepairInfo = OnlineRepairInfo["repair_info"];
-					if(OnlineRepairInfo["game_version"].ToStructVersion() != LocalVersionInfo.GameInfo?.Version && !App.AdvancedFeatures)
-					{
-						ProgressText.Text = string.Empty;
-						ProgressBar.Visibility = Visibility.Collapsed;
-						FlashMainWindow();
-						new DialogWindow(App.TextStrings["contextmenu_repair"], App.TextStrings["msgbox_repair_1_msg"]).ShowDialog();
-					}
-					else
-					{
-						Dispatcher.Invoke(() =>
-						{
-							RepairBox.Visibility = Visibility.Visible;
-							RepairBoxMessageTextBlock.Text = string.Format(App.TextStrings["repairbox_msg"], OnlineRepairInfo["mirrors"], OnlineVersionInfo["game_info"]["mirror"]["maintainer"].ToString());
-						});
-						LegacyBoxActive = true;
-					}
-				}
-				else
-				{
-					Status = LauncherStatus.Error;
-					Log($"Failed to fetch repair data: {OnlineRepairInfo["status_message"]}", true, 1);
-					new DialogWindow(App.TextStrings["msgbox_net_error_title"], string.Format(App.TextStrings["msgbox_net_error_msg"], OnlineRepairInfo["status_message"])).ShowDialog();
-				}
-			}
-			catch(Exception ex)
-			{
-				Status = LauncherStatus.Error;
-				Log($"Failed to fetch repair data:\n{ex}", true, 1);
-				Dispatcher.Invoke(() => {new DialogWindow(App.TextStrings["msgbox_net_error_title"], string.Format(App.TextStrings["msgbox_net_error_msg"], ex.Message)).ShowDialog();});
-			}
-			Status = LauncherStatus.Ready;
-		}
+        private async Task CM_Repair_Click(object sender, RoutedEventArgs e)
+        {
+            if (Status != LauncherStatus.Ready || LegacyBoxActive || PreloadDownload) return;
+            if (LocalVersionInfo == null || !File.Exists(GameExePath)) return;
+            if (new DialogWindow(App.TextStrings["button_update"], "Verify and repair installed game files using Sophon?", DialogWindow.DialogType.Question).ShowDialog() != true) return;
+            await DownloadGameFile();
+        }
 
 		private async Task CM_Move_Click(object sender, RoutedEventArgs e)
 		{

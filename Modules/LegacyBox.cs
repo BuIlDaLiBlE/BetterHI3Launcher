@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -12,7 +12,6 @@ using System.Windows.Shell;
 using BetterHI3Launcher.Config;
 using BetterHI3Launcher.Utility.Json;
 using Microsoft.Win32;
-using PartialZip;
 
 namespace BetterHI3Launcher
 {
@@ -52,233 +51,13 @@ namespace BetterHI3Launcher
 			FetchAnnouncements();
 		}
 
-		private async void RepairBoxYesButton_Click(object sender, RoutedEventArgs e)
-		{
-			try
-			{
-				async Task Verify()
-				{
-					var corrupted_files = new List<string>();
-					var corrupted_file_hashes = new List<string>();
-					long corrupted_files_size = 0;
-
-					Log("Verifying game files...");
-					if(App.AdvancedFeatures) Log($"Repair data game version: {OnlineRepairInfo["game_version"]}");
-					await Task.Run(() =>
-					{
-						int names_count = OnlineRepairInfo["files"]["names"].Node?.AsArray().Count ?? 0;
-						for (int i = 0; i < names_count; i++)
-						{
-							string name = OnlineRepairInfo["files"]["names"][i].ToString() ?? "";
-							string md5 = OnlineRepairInfo["files"]["hashes"][i].ToString()?.ToUpper();
-							long size = OnlineRepairInfo["files"]["sizes"][i];
-							string path = Path.Combine(GameInstallPath, name);
-
-							Dispatcher.Invoke(() =>
-							{
-								ProgressText.Text = string.Format(App.TextStrings["progresstext_verifying_file"], i + 1, names_count);
-								var progress = (i + 1f) / names_count;
-								ProgressBar.Value = progress;
-								TaskbarItemInfo.ProgressValue = progress;
-							});
-							if(!File.Exists(path) || BpUtility.CalculateMD5(path) != md5)
-							{
-								if(File.Exists(path))
-								{
-									Log($"File corrupted: {name}");
-								}
-								else
-								{
-									Log($"File missing: {name}");
-								}
-								corrupted_files.Add(name);
-								corrupted_file_hashes.Add(md5);
-								corrupted_files_size += size;
-							}
-							else
-							{
-								if(App.AdvancedFeatures) Log($"File OK: {name}");
-							}
-						}
-					});
-					ProgressText.Text = string.Empty;
-					ProgressBar.Visibility = Visibility.Collapsed;
-					ProgressBar.Value = 0;
-					TaskbarItemInfo.ProgressState = TaskbarItemProgressState.None;
-					TaskbarItemInfo.ProgressValue = 0;
-					WindowState = WindowState.Normal;
-					if(corrupted_files.Count > 0)
-					{
-						Log($"Finished verifying files, found corrupted/missing files: {corrupted_files.Count}");
-						FlashMainWindow();
-						if(new DialogWindow(App.TextStrings["contextmenu_repair"], string.Format(App.TextStrings["msgbox_repair_3_msg"], corrupted_files.Count, BpUtility.ToBytesCount(corrupted_files_size)), DialogWindow.DialogType.Question).ShowDialog() == true)
-						{
-							string[] urls = [.. OnlineRepairInfo["zip_urls"].EnumerateArray().Select(x => x.ToString())];
-							int repaired_files = 0;
-							bool abort = false;
-
-							Status = LauncherStatus.Working;
-							LaunchButton.IsEnabled = true;
-							LaunchButton.Content = App.TextStrings["button_cancel"];
-							ProgressBar.IsIndeterminate = false;
-							TaskbarItemInfo.ProgressState = TaskbarItemProgressState.Normal;
-
-							await Task.Run(async () =>
-							{
-								if(urls.Length == 0)
-								{
-									throw new InvalidOperationException("No download URLs are present in repair data.");
-								}
-								for(int i = 0; i < corrupted_files.Count; i++)
-								{
-									string path = Path.Combine(GameInstallPath, corrupted_files[i]);
-
-									if(ActionAbort)
-									{
-										Log("Task cancelled");
-										ActionAbort = false;
-										break;
-									}
-									Dispatcher.Invoke(() =>
-									{
-										ProgressText.Text = string.Format(App.TextStrings["progresstext_downloading_file"], i + 1, corrupted_files.Count);
-										var progress = (i + 1f) / corrupted_files.Count;
-										ProgressBar.Value = progress;
-										TaskbarItemInfo.ProgressValue = progress;
-									});
-									for(int j = 0; j < urls.Length; j++)
-									{
-										string url = null;
-
-										try
-										{
-											if(string.IsNullOrEmpty(urls[j]))
-											{
-												throw new NullReferenceException($"Download URL with index {j} is empty.");
-											}
-											else if(urls[j].Contains("www.mediafire.com"))
-											{
-												FileMetadata metadata = FetchFileMetadata(urls[j]);
-												url = metadata.DownloadUrl;
-											}
-											else
-											{
-												url = urls[j];
-											}
-
-											Directory.CreateDirectory(Path.GetDirectoryName(path));
-											await PartialZipDownloader.DownloadFile(url, corrupted_files[i], path);
-											Dispatcher.Invoke(() => {ProgressText.Text = string.Format(App.TextStrings["progresstext_verifying_file"], i + 1, corrupted_files.Count);});
-											if(!File.Exists(path) || BpUtility.CalculateMD5(path) != corrupted_file_hashes[i])
-											{
-												Log($"Failed to repair file {corrupted_files[i]}", true, 1);
-											}
-											else
-											{
-												Log($"Repaired file {corrupted_files[i]}");
-												repaired_files++;
-											}
-											break;
-										}
-										catch(Exception ex)
-										{
-											if(j == urls.Length - 1)
-											{
-												Status = LauncherStatus.Error;
-												Log($"Failed to download file [{corrupted_files[i]}] ({url}): {ex.Message}\nNo more mirrors available!", true, 1);
-												Dispatcher.Invoke(() =>
-												{
-													new DialogWindow(App.TextStrings["msgbox_generic_error_title"], App.TextStrings["msgbox_generic_error_msg"]).ShowDialog();
-													LaunchButton.Content = App.TextStrings["button_launch"];
-												});
-												Status = LauncherStatus.Ready;
-												abort = true;
-												return;
-											}
-											else
-											{
-												Log($"Failed to download file [{corrupted_files[i]}] ({url}): {ex.Message}\nAttempting to download from another mirror...", true, 2);
-											}
-										}
-									}
-								}
-							});
-							Dispatcher.Invoke(() =>
-							{
-								LaunchButton.Content = App.TextStrings["button_launch"];
-								ProgressText.Text = string.Empty;
-								ProgressBar.Visibility = Visibility.Collapsed;
-								TaskbarItemInfo.ProgressState = TaskbarItemProgressState.None;
-							});
-							if(!abort)
-							{
-								FlashMainWindow();
-								if(repaired_files == corrupted_files.Count)
-								{
-									Log($"Successfully repaired {repaired_files} file(s)");
-									Dispatcher.Invoke(() =>
-									{
-										new DialogWindow(App.TextStrings["contextmenu_repair"], string.Format(App.TextStrings["msgbox_repair_4_msg"], repaired_files)).ShowDialog();
-									});
-								}
-								else
-								{
-									int skipped_files = corrupted_files.Count - repaired_files;
-									if(repaired_files > 0)
-									{
-										Log($"Successfully repaired {repaired_files} files, failed to repair {skipped_files} files");
-									}
-									Dispatcher.Invoke(() =>
-									{
-										new DialogWindow(App.TextStrings["contextmenu_repair"], string.Format(App.TextStrings["msgbox_repair_5_msg"], skipped_files)).ShowDialog();
-									});
-								}
-							}
-						}
-					}
-					else
-					{
-						Log("Finished verifying files, no files need repair");
-						Dispatcher.Invoke(() =>
-						{
-							ProgressText.Text = string.Empty;
-							ProgressBar.Visibility = Visibility.Collapsed;
-							TaskbarItemInfo.ProgressState = TaskbarItemProgressState.None;
-							FlashMainWindow();
-						});
-						new DialogWindow(App.TextStrings["contextmenu_repair"], App.TextStrings["msgbox_repair_2_msg"]).ShowDialog();
-					}
-					Status = LauncherStatus.Ready;
-				}
-
-				if(OnlineRepairInfo["game_version"].ToStructVersion() != LocalVersionInfo.GameInfo?.Version)
-				{
-					if(App.AdvancedFeatures)
-					{
-						if(new DialogWindow(App.TextStrings["contextmenu_repair"], App.TextStrings["msgbox_repair_8_msg"], DialogWindow.DialogType.Question).ShowDialog() == false)
-						{
-							return;
-						}
-					}
-				}
-				LegacyBoxActive = false;
-				RepairBox.Visibility = Visibility.Collapsed;
-				Status = LauncherStatus.Working;
-				OptionsButton.IsEnabled = true;
-				ProgressText.Text = App.TextStrings["progresstext_fetching_hashes"];
-				ProgressBar.IsIndeterminate = false;
-				TaskbarItemInfo.ProgressState = TaskbarItemProgressState.Normal;
-				await Verify();
-			}
-			catch(Exception ex)
-			{
-				LaunchButton.Content = App.TextStrings["button_launch"];
-				Status = LauncherStatus.Error;
-				Log($"{ex}", true, 1);
-				new DialogWindow(App.TextStrings["msgbox_generic_error_title"], App.TextStrings["msgbox_generic_error_msg"]).ShowDialog();
-				Status = LauncherStatus.Ready;
-			}
-		}
+        private async void RepairBoxYesButton_Click(object sender, RoutedEventArgs e)
+        {
+            // The old repair dialog now uses the same Sophon repair route as the context menu.
+            RepairBox.Visibility = Visibility.Collapsed;
+            LegacyBoxActive = false;
+            await CM_Repair_Click(sender, e);
+        }
 
 		private async void RepairBoxGenerateButton_Click(object sender, RoutedEventArgs e)
 		{
