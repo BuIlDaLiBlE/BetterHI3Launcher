@@ -47,7 +47,6 @@ namespace BetterHI3Launcher
 		public DynamicJson GameGraphicSettings, GameScreenSettings;
 		LauncherStatus _status;
 		HI3Server _gameserver;
-		HI3Mirror _downloadmirror;
 		CancellationTokenSource token;
 		Task httptask;
 
@@ -61,7 +60,6 @@ namespace BetterHI3Launcher
 					LaunchButton.IsEnabled = val;
 					OptionsButton.IsEnabled = val;
 					ServerDropdown.IsEnabled = val;
-					MirrorDropdown.IsEnabled = val;
 					ToggleContextMenuItems(val);
 					DownloadProgressBarStackPanel.Visibility = Visibility.Collapsed;
 					DownloadETAText.Visibility = Visibility.Visible;
@@ -233,15 +231,6 @@ namespace BetterHI3Launcher
 			}
 		}
 
-		internal HI3Mirror Mirror
-		{
-			get => _downloadmirror;
-			set
-			{
-				_downloadmirror = value;
-			}
-		}
-
 		public MainWindow()
 		{
 			InitializeComponent();
@@ -349,7 +338,6 @@ namespace BetterHI3Launcher
 
 				LaunchButton.Content = App.TextStrings["button_download"];
 				ServerLabel.Text = $"{App.TextStrings["label_server"]}:";
-				MirrorLabel.Text = $"{App.TextStrings["label_mirror"]}:";
 				IntroBoxTitleTextBlock.Text = App.TextStrings["introbox_title"];
 				IntroBoxMessageTextBlock.Text = App.TextStrings["introbox_msg"];
 				IntroBoxOKButton.Content = App.TextStrings["button_ok"];
@@ -645,28 +633,6 @@ namespace BetterHI3Launcher
 					}
 				}
 
-				Mirror = HI3Mirror.miHoYo;
-				var last_selected_mirror_reg = App.LauncherRegKey.GetValue("LastSelectedMirror");
-				if(last_selected_mirror_reg != null)
-				{
-					if(App.LauncherRegKey.GetValueKind("LastSelectedMirror") == RegistryValueKind.DWord)
-					{
-						if((int)last_selected_mirror_reg == 0)
-						{
-							Mirror = HI3Mirror.miHoYo;
-						}
-						else if((int)last_selected_mirror_reg == 1)
-						{
-							Mirror = HI3Mirror.BpNetwork;
-						}
-					}
-				}
-				if(Server != HI3Server.GLB && Server != HI3Server.SEA)
-				{
-					Mirror = HI3Mirror.miHoYo;
-				}
-				MirrorDropdown.SelectedIndex = (int)Mirror;
-
 				var seen_announcements_reg = App.LauncherRegKey.GetValue("SeenAnnouncements");
 				if(seen_announcements_reg != null)
 				{
@@ -724,7 +690,6 @@ namespace BetterHI3Launcher
 				}
 
 				Log($"Using server: {((ComboBoxItem)ServerDropdown.SelectedItem).Content as string}");
-				Log($"Using mirror: {((ComboBoxItem)MirrorDropdown.SelectedItem).Content as string}");
 
 				DownloadBackgroundImage();
 			}
@@ -1106,16 +1071,15 @@ namespace BetterHI3Launcher
 									continue;
 								}
 
-								long free_space_recommended = sophonDecompressedSize;
 								string install_message = $"{string.Format(App.TextStrings["msgbox_install_2_msg"], BpUtility.ToBytesCount(sophonCompressedSize))}" +
-									$"\n{string.Format(App.TextStrings["msgbox_install_3_msg"], BpUtility.ToBytesCount(free_space_recommended), BpUtility.ToBytesCount(game_install_drive.TotalFreeSpace))}" +
+									$"\n{string.Format(App.TextStrings["msgbox_install_3_msg"], BpUtility.ToBytesCount(sophonDecompressedSize), BpUtility.ToBytesCount(game_install_drive.TotalFreeSpace))}" +
 									$"\n{string.Format(App.TextStrings["msgbox_install_4_msg"], GameInstallPath)}";
 								if(new DialogWindow(App.TextStrings["msgbox_install_title"], install_message, DialogWindow.DialogType.Question).ShowDialog() == false)
 								{
 									try{Directory.Delete(GameInstallPath);}catch{}
 									continue;
 								}
-								if(game_install_drive.TotalFreeSpace < free_space_recommended)
+								if(game_install_drive.TotalFreeSpace < sophonDecompressedSize)
 								{
 									if(new DialogWindow(App.TextStrings["msgbox_install_title"], App.TextStrings["msgbox_install_little_space_msg"], DialogWindow.DialogType.Question).ShowDialog() == false)
 									{
@@ -1218,6 +1182,8 @@ namespace BetterHI3Launcher
 			if(httptask != null) await WaitUntilTaskIsCompleted(httptask);
 			Status = LauncherStatus.DownloadPaused;
 			DownloadProgressBarStackPanel.Visibility = Visibility.Visible;
+			DownloadETAText.Visibility = Visibility.Collapsed;
+			DownloadSpeedText.Visibility = Visibility.Collapsed;
 			DownloadPauseButton.Visibility = Visibility.Collapsed;
 			DownloadResumeButton.Visibility = Visibility.Visible;
 			TaskbarItemInfo.ProgressState = TaskbarItemProgressState.Paused;
@@ -1259,20 +1225,7 @@ namespace BetterHI3Launcher
 				return;
 			}
 
-			if(DownloadPaused)
-			{
-				if(new DialogWindow(App.TextStrings["msgbox_notice_title"], App.TextStrings["msgbox_game_download_paused_msg"], DialogWindow.DialogType.Question).ShowDialog() == false)
-				{
-					ServerDropdown.SelectedIndex = (int)Server;
-					return;
-				}
-				DownloadPaused = false;
-				DeleteFile(GameArchiveTempPath);
-				if(LocalVersionInfo is { GameInfo.IsInstalled: false })
-				{
-					ResetVersionInfo();
-				}
-			}
+			DownloadPaused = false;
 			switch(index)
 			{
 				case 0:
@@ -1304,80 +1257,6 @@ namespace BetterHI3Launcher
 			}
 			Log($"Switched server to {((ComboBoxItem)ServerDropdown.SelectedItem).Content as string}");
 			GameUpdateCheck(true);
-		}
-
-		private void MirrorDropdown_Opened(object sender, EventArgs e)
-		{
-			BpUtility.PlaySound(Properties.Resources.Click);
-		}
-
-		private void MirrorDropdown_Changed(object sender, SelectionChangedEventArgs e)
-		{
-			var index = MirrorDropdown.SelectedIndex;
-			if((int)Mirror == index)
-			{
-				return;
-			}
-			if(LegacyBoxActive || PreloadDownload)
-			{
-				MirrorDropdown.SelectedIndex = (int)Mirror;
-				return;
-			}
-			if(!OnlineVersionInfo["game_info"]["mirror"]["bpnetwork"]["available"] && index == 1)
-			{
-				MirrorDropdown.SelectedIndex = 0;
-				new DialogWindow(App.TextStrings["label_mirror"], App.TextStrings["msgbox_feature_not_available_msg"]).ShowDialog();
-				return;
-			}
-
-			if(DownloadPaused)
-			{
-				if(new DialogWindow(App.TextStrings["msgbox_notice_title"], App.TextStrings["msgbox_game_download_paused_msg"], DialogWindow.DialogType.Question).ShowDialog() == false)
-				{
-					MirrorDropdown.SelectedIndex = (int)Mirror;
-					return;
-				}
-				DownloadPaused = false;
-				DeleteFile(GameArchiveTempPath);
-				if(LocalVersionInfo is { GameInfo.IsInstalled: false })
-				{
-					ResetVersionInfo();
-				}
-			}
-			else if(Mirror == HI3Mirror.miHoYo && index != 0)
-			{
-				string msg = App.TextStrings["msgbox_mirror_info_msg"];
-				if(index == 1)
-				{
-					int newline_1 = msg.IndexOf('\n');
-					int newline_2 = msg.IndexOf('\n', newline_1 + 1);
-					msg = msg.Remove(newline_1 + 1, newline_2 - newline_1);
-				}
-				if(new DialogWindow(App.TextStrings["msgbox_notice_title"], msg, DialogWindow.DialogType.Question).ShowDialog() == false)
-				{
-					MirrorDropdown.SelectedIndex = 0;
-					return;
-				}
-			}
-			switch(index)
-			{
-				case 0:
-					Mirror = HI3Mirror.miHoYo;
-					break;
-				case 1:
-					Mirror = HI3Mirror.BpNetwork;
-					break;
-			}
-			try
-			{
-				BpUtility.WriteToRegistry("LastSelectedMirror", index, RegistryValueKind.DWord);
-			}
-			catch(Exception ex)
-			{
-				Log($"Failed to write value with key LastSelectedMirror to registry:\n{ex}", true, 1);
-			}
-			GameUpdateCheck();
-			Log($"Selected mirror: {((ComboBoxItem)MirrorDropdown.SelectedItem).Content as string}");
 		}
 
 		private bool closingAfterSophonCancellation;

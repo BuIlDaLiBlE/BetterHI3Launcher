@@ -14,7 +14,9 @@ NuGet restore is required. Remember to initialize submodules before building
 - Preload downloads applicable verified patches or complete changed assets into a
   version-specific .sophon-cache directory; it never replaces live game files.
 - When the target version becomes current, update reuses the same patch/staging cache.
-  Pause/resume reuses verified cache files; an interrupted individual asset can restart.
+  Pause/resume reuses verified cache files and resumes partially downloaded assets from
+  their verified chunks. Paused download state is kept per server, so restarting the
+  launcher or switching servers and back preserves progress.
 - Cleanup removes only manifest-listed obsolete files with matching old size/hash,
   after successful target file installation. User-modified files are not deleted.
 - The repair menu uses the same Sophon manifest verification and download routine.

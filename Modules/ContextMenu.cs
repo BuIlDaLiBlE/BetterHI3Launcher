@@ -43,11 +43,6 @@ namespace BetterHI3Launcher
 			{
 				return;
 			}
-			if(Mirror == HI3Mirror.BpNetwork)
-			{
-				new DialogWindow(App.TextStrings["contextmenu_download_cache"], App.TextStrings["msgbox_feature_not_available_msg"]).ShowDialog();
-				return;
-			}
 			int game_language_int;
 			string game_language;
 			var key = Registry.CurrentUser.OpenSubKey(GameRegistryPath);

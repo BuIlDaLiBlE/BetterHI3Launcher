@@ -21,7 +21,7 @@ namespace BetterHI3Launcher
 	{
 		private string sophonBuildApiUrl, sophonPatchApiUrl, sophonBuildUrl, sophonPatchUrl;
 		private string sophonPreloadUrl, sophonPreloadPatchUrl, sophonPreloadVersion;
-		private long sophonCompressedSize, sophonDecompressedSize;
+		private long sophonCompressedSize, sophonDecompressedSize, sophonProgressBytes;
 
 		private static string GetServerKey(HI3Server server)
 		{
@@ -226,14 +226,21 @@ namespace BetterHI3Launcher
 			return path;
 		}
 
-		private static async Task FetchAsset(HttpClient client, SophonAsset asset, string destination, CancellationToken ct, Action<long> transfer)
+		private static async Task FetchAsset(HttpClient client, SophonAsset asset, string destination, CancellationToken ct, Action<long, long> transfer)
 		{
 			if(SophonFileMatches(destination, asset)) return;
 			Directory.CreateDirectory(Path.GetDirectoryName(destination));
 			string temp = destination + ".sophon-part";
-			using(var stream = new FileStream(temp, FileMode.Create, FileAccess.ReadWrite, FileShare.ReadWrite))
-				await asset.WriteToStreamAsync(client, stream, downloadInfoDelegate: (read, written) => transfer(read), token: ct);
-			if(!SophonFileMatches(temp, asset)) throw new InvalidDataException("Sophon checksum mismatch: " + asset.AssetName);
+			if(!SophonFileMatches(temp, asset))
+			{
+				using(var stream = new FileStream(temp, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite))
+					await asset.WriteToStreamAsync(client, stream, downloadInfoDelegate: (read, written) => transfer(read, written), token: ct);
+			}
+			if(!SophonFileMatches(temp, asset))
+			{
+				try { File.Delete(temp); } catch {}
+				throw new InvalidDataException("Sophon checksum mismatch: " + asset.AssetName);
+			}
 			ct.ThrowIfCancellationRequested();
 			if(File.Exists(destination))
 				File.Replace(temp, destination, null);
@@ -241,7 +248,7 @@ namespace BetterHI3Launcher
 				File.Move(temp, destination);
 		}
 
-		private async Task RunSophon(string url, string patchUrl, string targetVersion, string sourceVersion, bool preload, CancellationToken ct)
+		private async Task RunSophon(string url, string patchUrl, string targetVersion, string sourceVersion, bool preload, long progressFloor, CancellationToken ct)
 		{
 			var root = GameInstallPath;
 			var cache = CacheDirectory(targetVersion);
@@ -261,6 +268,7 @@ namespace BetterHI3Launcher
 				long completed = 0, active = 0, transferred = 0, currentAssetSize = 0;
 				var watch = Stopwatch.StartNew();
 				long last = -250;
+				long lastProgressSave = 0;
 
 				Action<bool> report = force =>
 				{
@@ -269,8 +277,22 @@ namespace BetterHI3Launcher
 					Interlocked.Exchange(ref last, now);
 					long done = Interlocked.Read(ref completed) +
 						Math.Min(Math.Max(0, Interlocked.Read(ref active)), Math.Max(0, Interlocked.Read(ref currentAssetSize)));
+					if(done < progressFloor) done = progressFloor;
 					if(done > total) done = total;
 					if(done < 0) done = 0;
+					if(!preload)
+					{
+						Interlocked.Exchange(ref sophonProgressBytes, done);
+						if(now - Interlocked.Read(ref lastProgressSave) >= 2000)
+						{
+							Interlocked.Exchange(ref lastProgressSave, now);
+							try
+							{
+								File.WriteAllText(Path.Combine(cache, "progress"), done.ToString());
+							}
+							catch{}
+						}
+					}
 					long speed = (long)(Math.Max(0, Interlocked.Read(ref transferred)) / Math.Max(0.001, watch.Elapsed.TotalSeconds));
 					Dispatcher.BeginInvoke(new Action(() =>
 					{
@@ -301,6 +323,12 @@ namespace BetterHI3Launcher
 				{
 					Interlocked.Add(ref active, n);
 					Interlocked.Add(ref transferred, n);
+					report(false);
+				};
+				Action<long, long> assetTransfer = (progress, network) =>
+				{
+					Interlocked.Add(ref active, progress);
+					Interlocked.Add(ref transferred, network);
 					report(false);
 				};
 
@@ -377,7 +405,7 @@ namespace BetterHI3Launcher
 							}
 							if(!patched)
 							{
-								await FetchAsset(client, asset, staged, ct, transfer);
+								await FetchAsset(client, asset, staged, ct, assetTransfer);
 								if(!preload)
 								{
 									Directory.CreateDirectory(Path.GetDirectoryName(path));
@@ -423,19 +451,29 @@ namespace BetterHI3Launcher
 			if(preload) File.WriteAllText(Path.Combine(cache, "complete"), sourceVersion ?? "");
 		}
 
-		private void ResetDownloadProgressUI()
+		private void PrepareDownloadProgressUI(bool resume)
 		{
 			ProgressText.Text = string.Empty;
 			ProgressText.Visibility = Visibility.Collapsed;
 			ProgressBar.Visibility = Visibility.Collapsed;
 			DownloadProgressBarStackPanel.Visibility = Visibility.Visible;
-			DownloadProgressBar.Value = 0;
-			DownloadProgressText.Text = string.Format(App.TextStrings["progresstext_downloaded"], BpUtility.ToBytesCount(0), BpUtility.ToBytesCount(sophonDecompressedSize), "0.00%");
-			DownloadETAText.Text = string.Format(App.TextStrings["progresstext_eta"], "--");
-			DownloadSpeedText.Text = $"{App.TextStrings["label_download_speed"]} {App.TextStrings["bytes_per_second"]}";
+			DownloadETAText.Visibility = Visibility.Visible;
+			DownloadSpeedText.Visibility = Visibility.Visible;
 			DownloadPauseButton.Visibility = Visibility.Visible;
 			DownloadResumeButton.Visibility = Visibility.Collapsed;
-			TaskbarItemInfo.ProgressValue = 0;
+			if(!resume)
+			{
+				DownloadProgressBar.Value = 0;
+				DownloadProgressText.Text = string.Format(App.TextStrings["progresstext_downloaded"], BpUtility.ToBytesCount(0), BpUtility.ToBytesCount(sophonDecompressedSize), "0.00%");
+				DownloadETAText.Text = string.Format(App.TextStrings["progresstext_eta"], "--");
+				DownloadSpeedText.Text = $"{App.TextStrings["label_download_speed"]} {App.TextStrings["bytes_per_second"]}";
+				Interlocked.Exchange(ref sophonProgressBytes, 0);
+				TaskbarItemInfo.ProgressValue = 0;
+			}
+			else
+			{
+				TaskbarItemInfo.ProgressValue = DownloadProgressBar.Value;
+			}
 			TaskbarItemInfo.ProgressState = TaskbarItemProgressState.Normal;
 		}
 
@@ -451,6 +489,7 @@ namespace BetterHI3Launcher
 			bool isInstalled = LocalVersionInfo?.GameInfo?.IsInstalled ?? false;
 			string source = LocalVersionInfo?.GameInfo?.Version.ToString();
 			string target = HYPGameSophonData["main"]["major"]["version"].ToString();
+			string cache = CacheDirectory(target);
 			PatchDownload = false;
 			Status = LauncherStatus.Downloading;
 			token = new CancellationTokenSource();
@@ -458,19 +497,29 @@ namespace BetterHI3Launcher
 			try
 			{
 				Directory.CreateDirectory(GameInstallPath);
-				string cache = CacheDirectory(target);
 				Directory.CreateDirectory(cache);
 				string sourceMarker = Path.Combine(cache, "source-version");
 				if(File.Exists(sourceMarker)) source = File.ReadAllText(sourceMarker);
 				else File.WriteAllText(sourceMarker, source ?? "");
+				long progressFloor = 0;
+				string progressMarker = Path.Combine(cache, "progress");
+				if(isResuming)
+				{
+					if(File.Exists(progressMarker) && long.TryParse(File.ReadAllText(progressMarker).Trim(), out long savedProgress))
+						progressFloor = Math.Min(Math.Max(0, savedProgress), sophonDecompressedSize);
+				}
+				else if(File.Exists(progressMarker))
+				{
+					DeleteFile(progressMarker);
+				}
 				if(!isResuming && !isInstalled)
 				{
 					WriteVersionInfo(false, false);
 				}
-				ResetDownloadProgressUI();
+				PrepareDownloadProgressUI(isResuming);
 				LaunchButton.IsEnabled = true;
 				LaunchButton.Content = App.TextStrings["button_cancel"];
-				httptask = Task.Run(() => RunSophon(sophonBuildUrl, sophonPatchUrl, target, source, false, ct), ct);
+				httptask = Task.Run(() => RunSophon(sophonBuildUrl, sophonPatchUrl, target, source, false, progressFloor, ct), ct);
 				await httptask;
 				ct.ThrowIfCancellationRequested();
 				if(!File.Exists(Path.Combine(GameInstallPath, GameExeName))) throw new InvalidDataException("Game executable missing after Sophon download");
@@ -488,12 +537,21 @@ namespace BetterHI3Launcher
 				{
 					Log("Sophon cache cleanup: " + ex.Message, true, 2);
 				}
+				Interlocked.Exchange(ref sophonProgressBytes, 0);
 				DownloadProgressBarStackPanel.Visibility = Visibility.Collapsed;
 				Log("Sophon installation completed");
 				Status = LauncherStatus.Ready;
 				GameUpdateCheck();
 			}
-			catch(OperationCanceledException){}
+			catch(OperationCanceledException)
+			{
+				try
+				{
+					Directory.CreateDirectory(cache);
+					File.WriteAllText(Path.Combine(cache, "progress"), Interlocked.Read(ref sophonProgressBytes).ToString());
+				}
+				catch{}
+			}
 			catch(Exception ex)
 			{
 				Log("Sophon download failed: " + ex, true, 1);
@@ -527,7 +585,7 @@ namespace BetterHI3Launcher
 			PreloadStatusBottomRightText.Text = string.Empty;
 			try
 			{
-				httptask = Task.Run(() => RunSophon(url, patch, target, source, true, ct), ct);
+				httptask = Task.Run(() => RunSophon(url, patch, target, source, true, 0, ct), ct);
 				await httptask;
 				PreloadDownload = false;
 				Status = LauncherStatus.Ready;
