@@ -93,11 +93,11 @@
   </ItemGroup>
 
 
-  <!-- Exclude unnecessary files from Hi3Helper.* submodules -->
+  <!-- Exclude unnecessary files from Hi3Helper.Sophon submodule -->
   <ItemGroup>
-    <None Remove="Hi3Helper.*\**" />
-    <Compile Remove="Hi3Helper.*\**" />
-    <EmbeddedResource Remove="Hi3Helper.*\**" />
+    <None Remove="Utility\Hi3Helper.Sophon\**" />
+    <Compile Remove="Utility\Hi3Helper.Sophon\**" />
+    <EmbeddedResource Remove="Utility\Hi3Helper.Sophon\**" />
   </ItemGroup>
 
   <!-- Embedded Files (including ones from Fody) -->
@@ -141,7 +141,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="Hi3Helper.Sophon\Hi3Helper.Sophon.Universal.csproj" />
+    <ProjectReference Include="Utility\Hi3Helper.Sophon\Hi3Helper.Sophon.Universal.csproj" />
     <PackageReference Include="Hi3Helper.ZstdNet" Version="1.7.1" GeneratePathProperty="true" ExcludeAssets="build" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
