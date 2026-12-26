@@ -60,7 +60,7 @@ namespace BetterHI3Launcher
 							var data = parser.ReadFile(game_config_ini_file);
 							if(data["General"]["game_version"] != null)
 							{
-								if(data["General"]["game_version"] == HYPGamePackageData["main"]["major"]["version"].ToString() && (LocalVersionInfo.GameInfo?.IsInstalled ?? false))
+								if(data["General"]["game_version"] == HYPGameSophonData["main"]["major"]["version"].ToString() && (LocalVersionInfo.GameInfo?.IsInstalled ?? false))
 								{
 									(LocalVersionInfo.GameInfo ??= new GameInfo()).IsInstalled = true;
 								}
@@ -177,7 +177,7 @@ namespace BetterHI3Launcher
 						Log("Ready to install the game");
 						if(server_changed)
 						{
-							FetchHYPGamePackageData();
+							FetchSophonMetadata();
 						}
 						DownloadPaused = false;
 						Status = LauncherStatus.Ready;
@@ -222,17 +222,17 @@ namespace BetterHI3Launcher
 			{
 				if(!App.Starting)
 				{
-					FetchHYPGamePackageData();
+					FetchSophonMetadata();
 				}
 
-				string online_game_version_str = HYPGamePackageData["main"]["major"]["version"].ToString();
+				string online_game_version_str = HYPGameSophonData["main"]["major"]["version"].ToString();
 				StructVersion online_game_version = new(online_game_version_str);
 				if(local_game_version != online_game_version &&
 				   local_game_version < online_game_version)
 				{
-					for(var i = 0; i < HYPGamePackageData["main"]["patches"].Node?.AsArray().Count; i++)
+					for(var i = 0; i < HYPGameSophonData["main"]["patches"].Node?.AsArray().Count; i++)
 					{
-						StructVersion onlineVersion = HYPGamePackageData["main"]["patches"][i]["version"];
+						StructVersion onlineVersion = HYPGameSophonData["main"]["patches"][i]["version"];
 						if(onlineVersion == local_game_version)
 						{
 							PatchDownloadInt = i;
@@ -521,7 +521,7 @@ namespace BetterHI3Launcher
 
 				if(!PatchDownload)
 				{
-					string verStr = HYPGamePackageData["main"]["major"]["version"].ToString();
+					string verStr = HYPGameSophonData["main"]["major"]["version"].ToString();
 					game_info.Version = verStr;
 				}
 				else

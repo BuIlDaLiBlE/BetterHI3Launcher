@@ -43,7 +43,7 @@ namespace BetterHI3Launcher
 		public static RoutedCommand AboutCommand = new RoutedCommand();
 
 		public LocalVersionInfo LocalVersionInfo = null;
-		public DynamicJson HYPGamePackageData, OnlineVersionInfo, OnlineRepairInfo;
+		public DynamicJson HYPGameSophonData, OnlineVersionInfo, OnlineRepairInfo;
 		public DynamicJson GameGraphicSettings, GameScreenSettings;
 		LauncherStatus _status;
 		HI3Server _gameserver;
@@ -450,7 +450,7 @@ namespace BetterHI3Launcher
 				}
 				try
 				{
-					FetchHYPGamePackageData();
+					FetchSophonMetadata();
 				}
 				catch(Exception ex)
 				{
@@ -1106,8 +1106,8 @@ namespace BetterHI3Launcher
 									continue;
 								}
 
-								long free_space_recommended = (long)HYPGamePackageData["main"]["major"]["game_pkgs"][0]["decompressed_size"];
-								string install_message = $"{string.Format(App.TextStrings["msgbox_install_2_msg"], BpUtility.ToBytesCount((long)HYPGamePackageData["main"]["major"]["game_pkgs"][0]["size"]))}" +
+								long free_space_recommended = sophonDecompressedSize;
+								string install_message = $"{string.Format(App.TextStrings["msgbox_install_2_msg"], BpUtility.ToBytesCount(sophonCompressedSize))}" +
 									$"\n{string.Format(App.TextStrings["msgbox_install_3_msg"], BpUtility.ToBytesCount(free_space_recommended), BpUtility.ToBytesCount(game_install_drive.TotalFreeSpace))}" +
 									$"\n{string.Format(App.TextStrings["msgbox_install_4_msg"], GameInstallPath)}";
 								if(new DialogWindow(App.TextStrings["msgbox_install_title"], install_message, DialogWindow.DialogType.Question).ShowDialog() == false)
@@ -1153,7 +1153,7 @@ namespace BetterHI3Launcher
 						return;
 					}
 					var game_install_drive = DriveInfo.GetDrives().Where(x => x.Name == Path.GetPathRoot(GameInstallPath).ToUpper() && x.IsReady).FirstOrDefault();
-					if(game_install_drive.TotalFreeSpace < HYPGamePackageData["main"]["major"]["game_pkgs"][0]["decompressed_size"])
+					if(game_install_drive.TotalFreeSpace < sophonDecompressedSize)
 					{
 						if(new DialogWindow(App.TextStrings["msgbox_install_title"], App.TextStrings["msgbox_install_little_space_msg"], DialogWindow.DialogType.Question).ShowDialog() == false)
 						{
@@ -1171,9 +1171,14 @@ namespace BetterHI3Launcher
 				case LauncherStatus.DownloadPaused:
 					if(new DialogWindow(App.TextStrings["msgbox_abort_title"], App.TextStrings["msgbox_abort_2_msg"], DialogWindow.DialogType.Question).ShowDialog() == true)
 					{
+						bool wasInstalled = LocalVersionInfo?.GameInfo?.IsInstalled ?? false;
 						token?.Cancel();
 						if(httptask != null) await WaitUntilTaskIsCompleted(httptask);
 						DownloadPaused = false;
+						if(!wasInstalled)
+						{
+							ResetVersionInfo();
+						}
 						Status = LauncherStatus.Ready;
 						GameUpdateCheck();
 					}

@@ -10,36 +10,6 @@ namespace BetterHI3Launcher
 {
 	public partial class MainWindow
 	{
-		private void FetchHYPGamePackageData()
-		{
-			string url = null;
-			DynamicJson resource_info = OnlineVersionInfo["game_info"]["mirror"]["mihoyo"]["resource_info"];
-
-			switch(Server)
-			{
-				case HI3Server.GLB:
-					url = resource_info["global"];
-					break;
-				case HI3Server.SEA:
-					url = resource_info["os"];
-					break;
-				case HI3Server.CN:
-					url = resource_info["cn"];
-					break;
-				case HI3Server.TW:
-					url = resource_info["tw"];
-					break;
-				case HI3Server.KR:
-					url = resource_info["kr"];
-					break;
-				case HI3Server.JP:
-					url = resource_info["jp"];
-					break;
-			}
-
-			FetchSophonMetadata(url);
-		}
-
 		private FileMetadata FetchFileMetadata(string url)
 		{
 			if(string.IsNullOrEmpty(url))

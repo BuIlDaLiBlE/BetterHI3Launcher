@@ -18,6 +18,12 @@ NuGet restore is required. Remember to initialize submodules before building
 - Cleanup removes only manifest-listed obsolete files with matching old size/hash,
   after successful target file installation. User-modified files are not deleted.
 - The repair menu uses the same Sophon manifest verification and download routine.
+- Sophon endpoints are resolved per selected server from
+  `game_info.mirror.mihoyo.resource_info`. Entries may be the legacy HYP
+  `getGamePackages` URL string, or an object with `branch`/`packages`,
+  `build`, `patch`, or `sophon_api` URLs. A shared `sophon_api` base URL (object
+  keyed by server or string) may also be placed in `resource_info` or
+  `mirror.mihoyo`. The legacy string format falls back to derived endpoints.
 
 Limitations: full-file fallback is used if a compatible delta is unavailable. Full-file fallback
 may use more disk/network space. Voice/optional manifests are not selectively filtered.

@@ -19,18 +19,135 @@ namespace BetterHI3Launcher
 {
 	public partial class MainWindow
 	{
-		private string sophonBuildUrl, sophonPreloadUrl, sophonPatchUrl, sophonPreloadPatchUrl, sophonPreloadVersion;
-		private static string BuildEndpoint(Uri branchUrl, JToken branch, string method)
+		private string sophonBuildApiUrl, sophonPatchApiUrl, sophonBuildUrl, sophonPatchUrl;
+		private string sophonPreloadUrl, sophonPreloadPatchUrl, sophonPreloadVersion;
+		private long sophonCompressedSize, sophonDecompressedSize;
+
+		private static string GetServerKey(HI3Server server)
+		{
+			switch(server)
+			{
+				case HI3Server.GLB:
+					return "global";
+				case HI3Server.SEA:
+					return "os";
+				case HI3Server.CN:
+					return "cn";
+				case HI3Server.TW:
+					return "tw";
+				case HI3Server.KR:
+					return "kr";
+				case HI3Server.JP:
+					return "jp";
+				default:
+					throw new NotSupportedException("Unsupported server");
+			}
+		}
+
+		private static string GetSophonBranchUrl(string resourceUrl)
+		{
+			if(string.IsNullOrEmpty(resourceUrl))
+				throw new InvalidDataException("Sophon resource API URL is missing");
+			var builder = new UriBuilder(resourceUrl);
+			string path = builder.Path;
+			int lastSlash = path.LastIndexOf('/');
+			string lastSegment = lastSlash >= 0 ? path.Substring(lastSlash + 1) : path;
+			if(!string.Equals(lastSegment, "getGameBranches", StringComparison.OrdinalIgnoreCase))
+			{
+				builder.Path = (lastSlash >= 0 ? path.Substring(0, lastSlash + 1) : "/") + "getGameBranches";
+			}
+			return builder.Uri.ToString();
+		}
+
+		private static string GetSophonMethodUrl(string endpointUrl, string method)
+		{
+			var builder = new UriBuilder(endpointUrl);
+			string path = builder.Path.TrimEnd('/');
+			if(!path.EndsWith("/" + method, StringComparison.OrdinalIgnoreCase))
+				builder.Path = path + "/" + method;
+			return builder.Uri.ToString();
+		}
+
+		private static string BuildEndpoint(string endpointUrl, JToken branch)
 		{
 			var query = HttpUtility.ParseQueryString("");
 			foreach(var key in new[] { "package_id", "password", "branch", "tag" })
 				if(branch[key] != null) query[key] = (string)branch[key];
-			var downloadHost = branchUrl.Host.EndsWith(".mihoyo.com", StringComparison.OrdinalIgnoreCase)
-				? "api-takumi.mihoyo.com"
-				: "sg-public-api.hoyoverse.com";
-			return new UriBuilder(Uri.UriSchemeHttps, downloadHost) {
-				Path = "/downloader/sophon_chunk/api/" + method, Query = query.ToString()
-			}.Uri.ToString();
+			var builder = new UriBuilder(endpointUrl);
+			var existingQuery = HttpUtility.ParseQueryString(builder.Query);
+			foreach(string key in query.AllKeys)
+				existingQuery[key] = query[key];
+			builder.Query = existingQuery.ToString();
+			return builder.Uri.ToString();
+		}
+
+		private void ResolveSophonUrls(out string branchUrl, out string buildUrl, out string patchUrl)
+		{
+			DynamicJson resourceInfo = OnlineVersionInfo["game_info"]["mirror"]["mihoyo"]["resource_info"];
+			DynamicJson mirror = OnlineVersionInfo["game_info"]["mirror"]["mihoyo"];
+			string serverKey = GetServerKey(Server);
+			DynamicJson resource = resourceInfo[serverKey];
+			string branchResource = null, buildResource = null, patchResource = null, apiBase = null;
+
+			if(resource.IsObject)
+			{
+				branchResource = (string)resource["branch"] ?? (string)resource["get_game_branches"];
+				buildResource = (string)resource["build"] ?? (string)resource["get_build"];
+				patchResource = (string)resource["patch"] ?? (string)resource["get_patch"];
+				apiBase = (string)resource["sophon_api"] ?? (string)resource["api_base"];
+				string packagesResource = (string)resource["packages"] ?? (string)resource["resource"] ?? (string)resource["resource_info"];
+				if(string.IsNullOrEmpty(branchResource) && !string.IsNullOrEmpty(packagesResource))
+					branchResource = GetSophonBranchUrl(packagesResource);
+			}
+			else
+			{
+				string resourceUrl = (string)resource;
+				if(string.IsNullOrEmpty(resourceUrl))
+					throw new InvalidDataException($"Sophon resource API URL is missing for server {serverKey}");
+				branchResource = GetSophonBranchUrl(resourceUrl);
+			}
+
+			if(string.IsNullOrEmpty(branchResource))
+				throw new InvalidDataException("Sophon branch API URL is missing");
+
+			if(string.IsNullOrEmpty(apiBase))
+			{
+				DynamicJson resourceSophonApi = resourceInfo["sophon_api"];
+				if(resourceSophonApi.IsObject)
+					apiBase = (string)resourceSophonApi[serverKey];
+				else if(resourceSophonApi.IsValue)
+					apiBase = (string)resourceSophonApi;
+				if(string.IsNullOrEmpty(apiBase))
+				{
+					DynamicJson mirrorSophonApi = mirror["sophon_api"];
+					if(mirrorSophonApi.IsObject)
+						apiBase = (string)mirrorSophonApi[serverKey];
+					else if(mirrorSophonApi.IsValue)
+						apiBase = (string)mirrorSophonApi;
+				}
+			}
+
+			if(!string.IsNullOrEmpty(apiBase))
+			{
+				if(string.IsNullOrEmpty(buildResource))
+					buildResource = apiBase;
+				if(string.IsNullOrEmpty(patchResource))
+					patchResource = apiBase;
+			}
+
+			if(string.IsNullOrEmpty(buildResource) || string.IsNullOrEmpty(patchResource))
+			{
+				var branchUri = new Uri(branchResource);
+				string fallbackApi = branchUri.Host.EndsWith(".mihoyo.com", StringComparison.OrdinalIgnoreCase)
+					? "https://api-takumi.mihoyo.com/downloader/sophon_chunk/api"
+					: "https://sg-public-api.hoyoverse.com/downloader/sophon_chunk/api";
+				if(string.IsNullOrEmpty(buildResource)) buildResource = fallbackApi;
+				if(string.IsNullOrEmpty(patchResource)) patchResource = fallbackApi;
+			}
+
+			branchUrl = branchResource;
+			buildUrl = GetSophonMethodUrl(buildResource, "getBuild");
+			patchUrl = GetSophonMethodUrl(patchResource, "getPatch");
 		}
 
 		private string CacheDirectory(string version)
@@ -43,40 +160,46 @@ namespace BetterHI3Launcher
 		private string PreloadMarker() => Path.Combine(CacheDirectory(sophonPreloadVersion), "complete");
 		private bool SophonPreloadAvailable => !string.IsNullOrEmpty(sophonPreloadUrl);
 
-		private void FetchSophonMetadata(string resourceUrl)
+		private void FetchSophonMetadata()
 		{
-			var branchUrl = new UriBuilder(resourceUrl);
-			branchUrl.Path = branchUrl.Path.Substring(0, branchUrl.Path.LastIndexOf('/') + 1) + "getGameBranches";
+			string branchApiUrl, buildApiUrl, patchApiUrl;
+			ResolveSophonUrls(out branchApiUrl, out buildApiUrl, out patchApiUrl);
+			sophonBuildApiUrl = buildApiUrl;
+			sophonPatchApiUrl = patchApiUrl;
+
+			var branchUrl = new UriBuilder(branchApiUrl);
 			using(var client = new HttpClient())
 			{
 				var response = JObject.Parse(client.GetStringAsync(branchUrl.Uri).GetAwaiter().GetResult());
 				if((int?)response["retcode"] != 0) throw new HttpRequestException("Sophon branch API: " + response["message"]);
 				var branches = (JArray)response["data"]["game_branches"];
-				var branch = branches.FirstOrDefault(x => ((string)x["game"]?["biz"] ?? "").Contains("bh3"));
+				string gameId = HttpUtility.ParseQueryString(branchUrl.Query)["game_ids[]"];
+				var branch = branches.FirstOrDefault(x => !string.IsNullOrEmpty(gameId) && string.Equals((string)x["game"]?["id"], gameId, StringComparison.OrdinalIgnoreCase))
+					?? branches.FirstOrDefault(x => ((string)x["game"]?["biz"] ?? "").Contains("bh3"));
 				if(branch == null) throw new InvalidDataException("Honkai Impact 3rd branch not found");
 				var main = branch["main"];
-				sophonBuildUrl = BuildEndpoint(branchUrl.Uri, main, "getBuild");
-				sophonPatchUrl = BuildEndpoint(branchUrl.Uri, main, "getPatch");
+				sophonBuildUrl = BuildEndpoint(sophonBuildApiUrl, main);
+				sophonPatchUrl = BuildEndpoint(sophonPatchApiUrl, main);
 				sophonPreloadUrl = sophonPreloadPatchUrl = sophonPreloadVersion = null;
 				var preload = branch["pre_download"];
 				if(preload != null && preload.Type == JTokenType.Object && !string.IsNullOrEmpty((string)preload["tag"]))
 				{
 					sophonPreloadVersion = (string)preload["tag"];
-					sophonPreloadUrl = BuildEndpoint(branchUrl.Uri, preload, "getBuild");
-					sophonPreloadPatchUrl = BuildEndpoint(branchUrl.Uri, preload, "getPatch");
+					sophonPreloadUrl = BuildEndpoint(sophonBuildApiUrl, preload);
+					sophonPreloadPatchUrl = BuildEndpoint(sophonPatchApiUrl, preload);
 				}
 				var pair = Task.Run(() => SophonManifest.CreateSophonChunkManifestInfoPair(client, sophonBuildUrl, "game", CancellationToken.None)).GetAwaiter().GetResult();
-				if(!pair.IsFound) throw new InvalidDataException("Sophon game manifest not found: " + pair.ReturnMessage);
+				if(!pair.IsFound || pair.OtherSophonBuildData == null) throw new InvalidDataException("Sophon game manifest not found: " + pair.ReturnMessage);
 				var identities = pair.OtherSophonBuildData.ManifestIdentityList;
-				long size = identities.Sum(x => x.ChunkInfo.CompressedSize);
-				long expanded = identities.Sum(x => x.ChunkInfo.UncompressedSize);
+				sophonCompressedSize = identities.Sum(x => x.ChunkInfo.CompressedSize);
+				sophonDecompressedSize = identities.Sum(x => x.ChunkInfo.UncompressedSize);
 				var packageData = new JObject {
 					["game"] = branch["game"].DeepClone(),
 					["main"] = new JObject { ["major"] = new JObject { ["version"] = (string)main["tag"],
-						["game_pkgs"] = new JArray(new JObject { ["size"] = size, ["decompressed_size"] = expanded }) }, ["patches"] = new JArray() },
+						["game_pkgs"] = new JArray(new JObject { ["size"] = sophonCompressedSize, ["decompressed_size"] = sophonDecompressedSize }) }, ["patches"] = new JArray() },
 					["pre_download"] = new JObject { ["major"] = sophonPreloadVersion == null ? (JToken)JValue.CreateNull() : new JObject { ["version"] = sophonPreloadVersion } }
 				};
-				HYPGamePackageData = DynamicJson.Parse(packageData.ToString());
+				HYPGameSophonData = DynamicJson.Parse(packageData.ToString());
 				GameArchiveName = ".sophon-download";
 				Dispatcher.Invoke(() => { GameNameText.Text = GameFullName; GameVersionText.Text = (string)main["tag"]; });
 			}
@@ -134,39 +257,54 @@ namespace BetterHI3Launcher
 				var fields = pair.OtherSophonBuildData.ManifestIdentityList;
 				var currentNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 				var cleanup = new List<Tuple<SophonChunkManifestInfoPair, SophonChunkManifestInfoPair>>();
-				long total = fields.Sum(x => x.ChunkInfo.UncompressedSize), completed = 0, transferred = 0;
+				long total = fields.Sum(x => x.ChunkInfo.UncompressedSize);
+				long completed = 0, active = 0, transferred = 0, currentAssetSize = 0;
 				var watch = Stopwatch.StartNew();
 				long last = -250;
-				Action report = () =>
+
+				Action<bool> report = force =>
 				{
 					long now = watch.ElapsedMilliseconds;
-					if(now - Interlocked.Read(ref last) < 250) return;
+					if(!force && now - Interlocked.Read(ref last) < 250) return;
 					Interlocked.Exchange(ref last, now);
-					long done = Interlocked.Read(ref completed);
-					long speed = (long)(Interlocked.Read(ref transferred) / Math.Max(1, watch.Elapsed.TotalSeconds));
+					long done = Interlocked.Read(ref completed) +
+						Math.Min(Math.Max(0, Interlocked.Read(ref active)), Math.Max(0, Interlocked.Read(ref currentAssetSize)));
+					if(done > total) done = total;
+					if(done < 0) done = 0;
+					long speed = (long)(Math.Max(0, Interlocked.Read(ref transferred)) / Math.Max(0.001, watch.Elapsed.TotalSeconds));
 					Dispatcher.BeginInvoke(new Action(() =>
 					{
 						if(ct.IsCancellationRequested) return;
-						double fraction = Math.Min(1, (double)done / Math.Max(1, total));
-						TaskbarItemInfo.ProgressValue = fraction;
+						double fraction = total > 0 ? Math.Min(1, (double)done / total) : 0;
 						string amount = $"{BpUtility.ToBytesCount(done)}/{BpUtility.ToBytesCount(total)}";
+						string eta = speed > 0 ? TimeSpan.FromSeconds(Math.Max(0, total - done) / (double)speed).ToString("hh\\:mm\\:ss") : "--";
+						string speedText = $"{BpUtility.ToBytesCount(speed)}{App.TextStrings["bytes_per_second"].Substring(1)}";
+						TaskbarItemInfo.ProgressValue = fraction;
 						if(preload)
 						{
 							PreloadCircleProgressBar.Value = fraction;
-							PreloadBottomText.Text = $"{fraction:P2}";
+							PreloadBottomText.Text = string.Format(App.TextStrings["label_downloaded_1"], $"{fraction * 100:0.00}");
 							PreloadStatusTopRightText.Text = amount;
-							PreloadStatusBottomRightText.Text = BpUtility.ToBytesCount(speed) + "/s";
+							PreloadStatusMiddleRightText.Text = eta;
+							PreloadStatusBottomRightText.Text = speedText;
 						}
 						else
 						{
 							DownloadProgressBar.Value = fraction;
-							DownloadProgressText.Text = $"{fraction:P2} ({amount})";
-							DownloadSpeedText.Text = BpUtility.ToBytesCount(speed) + "/s";
-							DownloadETAText.Text = speed > 0 ? TimeSpan.FromSeconds(Math.Max(0, total - done) / speed).ToString() : "--";
+							DownloadProgressText.Text = string.Format(App.TextStrings["progresstext_downloaded"], BpUtility.ToBytesCount(done), BpUtility.ToBytesCount(total), $"{fraction * 100:0.00}%");
+							DownloadSpeedText.Text = $"{App.TextStrings["label_download_speed"]} {speedText}";
+							DownloadETAText.Text = string.Format(App.TextStrings["progresstext_eta"], eta);
 						}
 					}));
 				};
-				Action<long> transfer = n => { Interlocked.Add(ref transferred, n); report(); };
+				Action<long> transfer = n =>
+				{
+					Interlocked.Add(ref active, n);
+					Interlocked.Add(ref transferred, n);
+					report(false);
+				};
+
+				report(true);
 				foreach(var field in fields)
 				{
 					ct.ThrowIfCancellationRequested();
@@ -180,7 +318,9 @@ namespace BetterHI3Launcher
 							if(candidate.IsFound && candidate.OtherSophonPatchData.TagName == targetVersion) patch = candidate;
 						}
 						catch(Exception ex) when (!(ex is OperationCanceledException) && !ct.IsCancellationRequested)
-						{ Log("Sophon delta unavailable; downloading missing assets: " + ex.Message, true, 2); }
+						{
+							Log("Sophon delta unavailable; downloading missing assets: " + ex.Message, true, 2);
+						}
 					}
 					if(patch != null) cleanup.Add(Tuple.Create(patch, manifest));
 					var delta = new Dictionary<string, SophonPatchAsset>(StringComparer.OrdinalIgnoreCase);
@@ -193,7 +333,10 @@ namespace BetterHI3Launcher
 									delta[item.TargetFilePath] = item;
 						}
 						catch(Exception ex) when (!(ex is OperationCanceledException) && !ct.IsCancellationRequested)
-						{ delta.Clear(); Log("Sophon delta manifest unavailable: " + ex.Message, true, 2); }
+						{
+							delta.Clear();
+							Log("Sophon delta manifest unavailable: " + ex.Message, true, 2);
+						}
 					}
 					await foreach(var asset in SophonManifest.EnumerateAsync(client, manifest, null, ct))
 					{
@@ -202,6 +345,8 @@ namespace BetterHI3Launcher
 						currentNames.Add(asset.AssetName.Replace('/', '\\'));
 						string path = SafeAssetPath(root, asset.AssetName);
 						string staged = SafeAssetPath(staging, asset.AssetName);
+						Interlocked.Exchange(ref currentAssetSize, asset.AssetSize);
+						Interlocked.Exchange(ref active, 0);
 						if(!SophonFileMatches(path, asset))
 						{
 							bool patched = false;
@@ -226,7 +371,9 @@ namespace BetterHI3Launcher
 									}
 								}
 								catch(Exception ex) when (!(ex is OperationCanceledException) && !ct.IsCancellationRequested)
-								{ Log("Sophon patch fallback: " + ex.Message, true, 2); }
+								{
+									Log("Sophon patch fallback: " + ex.Message, true, 2);
+								}
 							}
 							if(!patched)
 							{
@@ -243,10 +390,13 @@ namespace BetterHI3Launcher
 								}
 							}
 						}
+						Interlocked.Exchange(ref active, 0);
+						Interlocked.Exchange(ref currentAssetSize, 0);
 						Interlocked.Add(ref completed, asset.AssetSize);
-						report();
+						report(false);
 					}
 				}
+				report(true);
 				// Remove only explicitly obsolete, still-unmodified files, after all target manifests succeed.
 				if(!preload)
 				{
@@ -263,12 +413,30 @@ namespace BetterHI3Launcher
 							}
 						}
 						catch(Exception ex) when (!(ex is OperationCanceledException) && !ct.IsCancellationRequested)
-						{ Log("Sophon obsolete-file cleanup skipped: " + ex.Message, true, 2); }
+						{
+							Log("Sophon obsolete-file cleanup skipped: " + ex.Message, true, 2);
+						}
 					}
 				}
 			}
 			ct.ThrowIfCancellationRequested();
 			if(preload) File.WriteAllText(Path.Combine(cache, "complete"), sourceVersion ?? "");
+		}
+
+		private void ResetDownloadProgressUI()
+		{
+			ProgressText.Text = string.Empty;
+			ProgressText.Visibility = Visibility.Collapsed;
+			ProgressBar.Visibility = Visibility.Collapsed;
+			DownloadProgressBarStackPanel.Visibility = Visibility.Visible;
+			DownloadProgressBar.Value = 0;
+			DownloadProgressText.Text = string.Format(App.TextStrings["progresstext_downloaded"], BpUtility.ToBytesCount(0), BpUtility.ToBytesCount(sophonDecompressedSize), "0.00%");
+			DownloadETAText.Text = string.Format(App.TextStrings["progresstext_eta"], "--");
+			DownloadSpeedText.Text = $"{App.TextStrings["label_download_speed"]} {App.TextStrings["bytes_per_second"]}";
+			DownloadPauseButton.Visibility = Visibility.Visible;
+			DownloadResumeButton.Visibility = Visibility.Collapsed;
+			TaskbarItemInfo.ProgressValue = 0;
+			TaskbarItemInfo.ProgressState = TaskbarItemProgressState.Normal;
 		}
 
 		private async Task DownloadGameFile()
@@ -279,8 +447,10 @@ namespace BetterHI3Launcher
 				new DialogWindow(App.TextStrings["msgbox_game_download_error_title"], "Close the game before updating or repairing.").ShowDialog();
 				return;
 			}
+			bool isResuming = DownloadPaused;
+			bool isInstalled = LocalVersionInfo?.GameInfo?.IsInstalled ?? false;
 			string source = LocalVersionInfo?.GameInfo?.Version.ToString();
-			string target = HYPGamePackageData["main"]["major"]["version"].ToString();
+			string target = HYPGameSophonData["main"]["major"]["version"].ToString();
 			PatchDownload = false;
 			Status = LauncherStatus.Downloading;
 			token = new CancellationTokenSource();
@@ -293,11 +463,11 @@ namespace BetterHI3Launcher
 				string sourceMarker = Path.Combine(cache, "source-version");
 				if(File.Exists(sourceMarker)) source = File.ReadAllText(sourceMarker);
 				else File.WriteAllText(sourceMarker, source ?? "");
-				WriteVersionInfo(false, false);
-				DownloadProgressBarStackPanel.Visibility = Visibility.Visible;
-				ProgressBar.Visibility = Visibility.Collapsed;
-				DownloadPauseButton.Visibility = Visibility.Visible;
-				DownloadResumeButton.Visibility = Visibility.Collapsed;
+				if(!isResuming && !isInstalled)
+				{
+					WriteVersionInfo(false, false);
+				}
+				ResetDownloadProgressUI();
 				LaunchButton.IsEnabled = true;
 				LaunchButton.Content = App.TextStrings["button_cancel"];
 				httptask = Task.Run(() => RunSophon(sophonBuildUrl, sophonPatchUrl, target, source, false, ct), ct);
@@ -337,7 +507,7 @@ namespace BetterHI3Launcher
 		private async Task StartSophonPreload()
 		{
 			if(LegacyBoxActive || !SophonPreloadAvailable || PreloadDownload || (httptask != null && !httptask.IsCompleted)) return;
-			var source = HYPGamePackageData["main"]["major"]["version"].ToString();
+			var source = HYPGameSophonData["main"]["major"]["version"].ToString();
 			var target = sophonPreloadVersion;
 			var url = sophonPreloadUrl;
 			var patch = sophonPreloadPatchUrl;
@@ -348,6 +518,13 @@ namespace BetterHI3Launcher
 			PreloadDownload = true;
 			Status = LauncherStatus.Preloading;
 			PreloadPauseButton.IsEnabled = true;
+			PreloadCircleProgressBar.Value = 0;
+			PreloadStatusTopLeftText.Text = App.TextStrings["label_downloaded_2"];
+			PreloadStatusMiddleLeftText.Text = App.TextStrings["label_eta"];
+			PreloadStatusBottomLeftText.Text = App.TextStrings["label_download_speed"];
+			PreloadStatusTopRightText.Text = string.Empty;
+			PreloadStatusMiddleRightText.Text = string.Empty;
+			PreloadStatusBottomRightText.Text = string.Empty;
 			try
 			{
 				httptask = Task.Run(() => RunSophon(url, patch, target, source, true, ct), ct);

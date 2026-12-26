@@ -136,7 +136,7 @@ namespace BetterHI3Launcher
 						json.TryCreateObject("repair_info", out DynamicJson repair_info);
 
 						// -> $.repair_info.game_version // Sets and add "game_version" property and sets its value
-						repair_info.TrySetValue("game_version", HYPGamePackageData["main"]["major"]["version"].ToString());
+						repair_info.TrySetValue("game_version", HYPGameSophonData["main"]["major"]["version"].ToString());
 
 						// -> $.repair_info.mirrors // Sets and add "mirrors" property and sets its value
 						repair_info.TrySetValue("mirrors", string.Empty);
