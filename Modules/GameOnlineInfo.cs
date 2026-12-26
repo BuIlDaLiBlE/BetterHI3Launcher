@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -15,7 +15,7 @@ namespace BetterHI3Launcher
 			string url = null;
 			DynamicJson resource_info = OnlineVersionInfo["game_info"]["mirror"]["mihoyo"]["resource_info"];
 
-			switch (Server)
+			switch(Server)
 			{
 				case HI3Server.GLB:
 					url = resource_info["global"];

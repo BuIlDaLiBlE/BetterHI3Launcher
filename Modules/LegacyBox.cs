@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -51,13 +51,13 @@ namespace BetterHI3Launcher
 			FetchAnnouncements();
 		}
 
-        private async void RepairBoxYesButton_Click(object sender, RoutedEventArgs e)
-        {
-            // The old repair dialog now uses the same Sophon repair route as the context menu.
-            RepairBox.Visibility = Visibility.Collapsed;
-            LegacyBoxActive = false;
-            await CM_Repair_Click(sender, e);
-        }
+		private async void RepairBoxYesButton_Click(object sender, RoutedEventArgs e)
+		{
+			// The old repair dialog now uses the same Sophon repair route as the context menu.
+			RepairBox.Visibility = Visibility.Collapsed;
+			LegacyBoxActive = false;
+			await CM_Repair_Click(sender, e);
+		}
 
 		private async void RepairBoxGenerateButton_Click(object sender, RoutedEventArgs e)
 		{
@@ -416,7 +416,7 @@ namespace BetterHI3Launcher
 			bool do_not_show_next_time = (bool)AnnouncementBoxDoNotShowCheckbox.IsChecked;
 
 			DynamicJson firstAnnouncement = App.Announcements.FirstOrDefault();
-			if (do_not_show_next_time)
+			if(do_not_show_next_time)
 			{
 				try
 				{

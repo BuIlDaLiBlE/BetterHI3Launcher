@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -233,7 +233,7 @@ namespace BetterHI3Launcher
 					for(var i = 0; i < HYPGamePackageData["main"]["patches"].Node?.AsArray().Count; i++)
 					{
 						StructVersion onlineVersion = HYPGamePackageData["main"]["patches"][i]["version"];
-						if (onlineVersion == local_game_version)
+						if(onlineVersion == local_game_version)
 						{
 							PatchDownloadInt = i;
 							return 2;
@@ -321,7 +321,7 @@ namespace BetterHI3Launcher
 					using(Stream data = web_response.Content.ReadAsStreamAsync().Result)
 					{
 						DynamicJson json = DynamicJson.Parse(data);
-						if (json["retcode"].ToInt() == 0)
+						if(json["retcode"].ToInt() == 0)
 						{
 							if(json["data"] != default && json["data"]["game_info_list"] != default && json["data"]["game_info_list"].Node?.AsArray().Count > 0)
 							{

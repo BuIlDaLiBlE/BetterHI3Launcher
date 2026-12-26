@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -117,13 +117,13 @@ namespace BetterHI3Launcher
 			DownloadGameCache(game_language);
 		}
 
-        private async Task CM_Repair_Click(object sender, RoutedEventArgs e)
-        {
-            if (Status != LauncherStatus.Ready || LegacyBoxActive || PreloadDownload) return;
-            if (LocalVersionInfo == null || !File.Exists(GameExePath)) return;
-            if (new DialogWindow(App.TextStrings["button_update"], "Verify and repair installed game files using Sophon?", DialogWindow.DialogType.Question).ShowDialog() != true) return;
-            await DownloadGameFile();
-        }
+		private async Task CM_Repair_Click(object sender, RoutedEventArgs e)
+		{
+			if(Status != LauncherStatus.Ready || LegacyBoxActive || PreloadDownload) return;
+			if(LocalVersionInfo == null || !File.Exists(GameExePath)) return;
+			if(new DialogWindow(App.TextStrings["button_update"], "Verify and repair installed game files using Sophon?", DialogWindow.DialogType.Question).ShowDialog() != true) return;
+			await DownloadGameFile();
+		}
 
 		private async Task CM_Move_Click(object sender, RoutedEventArgs e)
 		{
@@ -403,7 +403,7 @@ namespace BetterHI3Launcher
 				}
 				key.Close();
 				FPSInputBox.Visibility = Visibility.Visible;
-				if (json["TargetFrameRateForInLevel"] != default)
+				if(json["TargetFrameRateForInLevel"] != default)
 				{
 					FPSLimitInputBoxTextBox.Text = json["TargetFrameRateForInLevel"];
 				}
@@ -456,7 +456,7 @@ namespace BetterHI3Launcher
 				key.Close();
 				ResolutionInputBox.Visibility = Visibility.Visible;
 
-				if (json["width"] != default)
+				if(json["width"] != default)
 				{
 					ResolutionInputBoxWidthTextBox.Text = json["width"];
 				}

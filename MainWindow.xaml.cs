@@ -1,4 +1,4 @@
-using Microsoft.Win32;
+﻿using Microsoft.Win32;
 using SevenZip;
 using System;
 using System.Collections.Generic;
@@ -874,10 +874,10 @@ namespace BetterHI3Launcher
 		private async Task WaitUntilTaskIsCompleted(Task task, double refreshInterval = 0.25)
 		{
 			// Run loop
-			while (true)
+			while(true)
 			{
 				// If a task is not in running state, then return
-				if (task.IsCompleted || task.IsCanceled || task.IsFaulted)
+				if(task.IsCompleted || task.IsCanceled || task.IsFaulted)
 					return;
 
 				// Otherwise, continue to loop and wait the delay for the interval defined
@@ -1169,14 +1169,14 @@ namespace BetterHI3Launcher
 				}
 				case LauncherStatus.Downloading:
 				case LauncherStatus.DownloadPaused:
-                    if(new DialogWindow(App.TextStrings["msgbox_abort_title"], App.TextStrings["msgbox_abort_2_msg"], DialogWindow.DialogType.Question).ShowDialog() == true)
-                    {
-                        token?.Cancel();
-                        if(httptask != null) await WaitUntilTaskIsCompleted(httptask);
-                        DownloadPaused = false;
-                        Status = LauncherStatus.Ready;
-                        GameUpdateCheck();
-                    }
+					if(new DialogWindow(App.TextStrings["msgbox_abort_title"], App.TextStrings["msgbox_abort_2_msg"], DialogWindow.DialogType.Question).ShowDialog() == true)
+					{
+						token?.Cancel();
+						if(httptask != null) await WaitUntilTaskIsCompleted(httptask);
+						DownloadPaused = false;
+						Status = LauncherStatus.Ready;
+						GameUpdateCheck();
+					}
 					break;
 				case LauncherStatus.Working:
 					LaunchButton.IsEnabled = false;
@@ -1201,36 +1201,40 @@ namespace BetterHI3Launcher
 			BpUtility.PlaySound(Properties.Resources.Click);
 		}
 
-        private async void DownloadPauseButton_Click(object sender, RoutedEventArgs e)
-        {
-            if(LegacyBoxActive) return;
-            if(DownloadPaused) { await DownloadGameFile(); return; }
-            token?.Cancel();
-            if(httptask != null) await WaitUntilTaskIsCompleted(httptask);
-            Status = LauncherStatus.DownloadPaused;
-            DownloadProgressBarStackPanel.Visibility = Visibility.Visible;
-            DownloadPauseButton.Visibility = Visibility.Collapsed;
-            DownloadResumeButton.Visibility = Visibility.Visible;
-            TaskbarItemInfo.ProgressState = TaskbarItemProgressState.Paused;
-        }
+		private async void DownloadPauseButton_Click(object sender, RoutedEventArgs e)
+		{
+			if(LegacyBoxActive) return;
+			if(DownloadPaused)
+			{
+				await DownloadGameFile();
+				return;
+			}
+			token?.Cancel();
+			if(httptask != null) await WaitUntilTaskIsCompleted(httptask);
+			Status = LauncherStatus.DownloadPaused;
+			DownloadProgressBarStackPanel.Visibility = Visibility.Visible;
+			DownloadPauseButton.Visibility = Visibility.Collapsed;
+			DownloadResumeButton.Visibility = Visibility.Visible;
+			TaskbarItemInfo.ProgressState = TaskbarItemProgressState.Paused;
+		}
 
-        private async void PreloadButton_Click(object sender, RoutedEventArgs e)
-        {
-            if (Status == LauncherStatus.Ready || Status == LauncherStatus.Running || Status == LauncherStatus.Preloading)
-                await StartSophonPreload();
-        }
+		private async void PreloadButton_Click(object sender, RoutedEventArgs e)
+		{
+			if(Status == LauncherStatus.Ready || Status == LauncherStatus.Running || Status == LauncherStatus.Preloading)
+				await StartSophonPreload();
+		}
 
-        private async void PreloadPauseButton_Click(object sender, RoutedEventArgs e)
-        {
-            if (LegacyBoxActive) return;
-            if (PreloadDownload)
-            {
-                PreloadPauseButton.IsEnabled = false;
-                token?.Cancel();
-                if (httptask != null) await WaitUntilTaskIsCompleted(httptask);
-            }
-            else await StartSophonPreload();
-        }
+		private async void PreloadPauseButton_Click(object sender, RoutedEventArgs e)
+		{
+			if(LegacyBoxActive) return;
+			if(PreloadDownload)
+			{
+				PreloadPauseButton.IsEnabled = false;
+				token?.Cancel();
+				if(httptask != null) await WaitUntilTaskIsCompleted(httptask);
+			}
+			else await StartSophonPreload();
+		}
 
 		private void ServerDropdown_Opened(object sender, EventArgs e)
 		{
@@ -1371,37 +1375,41 @@ namespace BetterHI3Launcher
 			Log($"Selected mirror: {((ComboBoxItem)MirrorDropdown.SelectedItem).Content as string}");
 		}
 
-        private bool closingAfterSophonCancellation;
-        private bool closingSophonInProgress;
-        private async void MainWindow_Closing(object sender, CancelEventArgs e)
-        {
-            if (closingAfterSophonCancellation) return;
-            if (closingSophonInProgress) { e.Cancel = true; return; }
-            if (Status == LauncherStatus.Downloading || Status == LauncherStatus.DownloadPaused || Status == LauncherStatus.Preloading)
-            {
-                if (new DialogWindow(App.TextStrings["msgbox_abort_title"],
-                    $"{App.TextStrings["msgbox_abort_1_msg"]}\n{App.TextStrings["msgbox_abort_4_msg"]}",
-                    DialogWindow.DialogType.Question).ShowDialog() != true)
-                {
-                    e.Cancel = true;
-                    return;
-                }
-                if (httptask != null && !httptask.IsCompleted)
-                {
-                    e.Cancel = true;
-                    closingSophonInProgress = true;
-                    token?.Cancel();
-                    await WaitUntilTaskIsCompleted(httptask);
-                    closingAfterSophonCancellation = true;
-                    Close();
-                }
-            }
-            else if (Status == LauncherStatus.Verifying || Status == LauncherStatus.Unpacking ||
-                Status == LauncherStatus.Uninstalling || Status == LauncherStatus.Working ||
-                Status == LauncherStatus.PreloadVerifying)
-            {
-                e.Cancel = true;
-            }
-        }
+		private bool closingAfterSophonCancellation;
+		private bool closingSophonInProgress;
+		private async void MainWindow_Closing(object sender, CancelEventArgs e)
+		{
+			if(closingAfterSophonCancellation) return;
+			if(closingSophonInProgress)
+			{
+				e.Cancel = true;
+				return;
+			}
+			if(Status == LauncherStatus.Downloading || Status == LauncherStatus.DownloadPaused || Status == LauncherStatus.Preloading)
+			{
+				if(new DialogWindow(App.TextStrings["msgbox_abort_title"],
+					$"{App.TextStrings["msgbox_abort_1_msg"]}\n{App.TextStrings["msgbox_abort_4_msg"]}",
+					DialogWindow.DialogType.Question).ShowDialog() != true)
+				{
+					e.Cancel = true;
+					return;
+				}
+				if(httptask != null && !httptask.IsCompleted)
+				{
+					e.Cancel = true;
+					closingSophonInProgress = true;
+					token?.Cancel();
+					await WaitUntilTaskIsCompleted(httptask);
+					closingAfterSophonCancellation = true;
+					Close();
+				}
+			}
+			else if(Status == LauncherStatus.Verifying || Status == LauncherStatus.Unpacking ||
+				Status == LauncherStatus.Uninstalling || Status == LauncherStatus.Working ||
+				Status == LauncherStatus.PreloadVerifying)
+			{
+				e.Cancel = true;
+			}
+		}
 	}
 }
