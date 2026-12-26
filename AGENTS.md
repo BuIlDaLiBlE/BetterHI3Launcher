@@ -1,9 +1,10 @@
-# Sophon integration v3
+# Sophon integration
 
-This revision replaces the old game archive path with the vendored Hi3Helper.Sophon
-1.8.2 Universal project from the supplied upstream archive, retaining WPF/.NET Framework
-4.8. The original MIT license is included. Use a recent Visual Studio/MSBuild with C# 13
-SDK support and .NET Framework 4.8 targeting pack. NuGet restore is required.
+This revision replaces the old game archive path with Hi3Helper.Sophon from the
+upstream Git submodule, retaining WPF/.NET Framework 4.8. Use a recent Visual
+Studio/MSBuild with C# 13 SDK support and the .NET Framework 4.8 targeting pack.
+NuGet restore is required. Remember to initialize submodules before building
+(`git submodule update --init --recursive`).
 
 - HoYoPlay branch metadata drives main and optional pre-download builds.
 - Installation and repair enumerate every target manifest, validate size/MD5 and fetch
@@ -21,9 +22,9 @@ SDK support and .NET Framework 4.8 targeting pack. NuGet restore is required.
 Limitations: full-file fallback is used if a compatible delta is unavailable. Full-file fallback
 may use more disk/network space. Voice/optional manifests are not selectively filtered.
 The former Git submodules Utility/Hi3Helper.Http and Utility/PartialZip are no
-longer required. Obsolete compilation entries, Git submodule configuration,
-legacy download progress code, and legacy partial ZIP repair were removed.
-The old repair dialog routes into Sophon instead. Launcher self-update retains
-the existing DownloadPauseable helper and cache features retain their own code.
-The CI checkout is no longer configured to fetch submodules.
-Build with a .NET SDK that supports C# 13: `dotnet build BetterHI3Launcher.csproj -c Release`. Distribute only BetterHI3Launcher.exe. Costura embeds the managed dependencies and the native Windows x64 Zstandard library. For local testing, add `-p:SophonTestBuild=true` to skip launcher self-update and self-repair.
+longer required. Obsolete compilation entries, legacy download progress code, and
+legacy partial ZIP repair were removed. The old repair dialog routes into Sophon
+instead. Launcher self-update retains the existing DownloadPauseable helper and
+cache features retain their own code. The CI checkout fetches submodules recursively.
+Debug builds skip launcher self-update and self-repair for local testing.
+Build with a .NET SDK that supports C# 13: `dotnet build BetterHI3Launcher.csproj -c Release`. Distribute only BetterHI3Launcher.exe. Costura embeds the managed dependencies and the native Windows x64 Zstandard library.

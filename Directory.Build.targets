@@ -1,0 +1,20 @@
+<Project>
+  <!--
+    Hi3Helper.Sophon.Universal.csproj multi-targets .NET 6/8/10/11, but the
+    launcher only consumes its netstandard2.0 build on .NET Framework 4.8.
+    Restricting the referenced build avoids requiring the newer SDKs locally
+    while keeping the upstream submodule untouched.
+  -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Hi3Helper.Sophon.Universal'">
+    <TargetFrameworks>netstandard2.0</TargetFrameworks>
+  </PropertyGroup>
+
+  <!-- Keep the library's netstandard2.0 dependencies aligned with the launcher's package versions. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Hi3Helper.Sophon.Universal'">
+    <PackageReference Update="Microsoft.Bcl.AsyncInterfaces" Version="11.0.1" />
+    <PackageReference Update="System.IO.Hashing" Version="11.0.1" />
+    <PackageReference Update="System.Net.Http.Json" Version="11.0.1" />
+    <PackageReference Update="System.Text.Json" Version="11.0.1" />
+    <PackageReference Update="System.Threading.Tasks.Dataflow" Version="11.0.1" />
+  </ItemGroup>
+</Project>

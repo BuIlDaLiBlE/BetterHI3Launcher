@@ -292,10 +292,7 @@ namespace BetterHI3Launcher
 				Log($"Working directory: {App.LauncherRootPath}");
 				Log($"OS version: {App.OSVersion}");
 				Log($"OS language: {App.OSLanguage}");
-				#if SOPHON_TEST_BUILD
-				App.DisableAutoUpdate = true;
-				Log("Launcher self-update and self-repair disabled for this test build");
-				#elif !DEBUG
+				#if !DEBUG
 				if(args.Contains("NOUPDATE"))
 				{
 					App.DisableAutoUpdate = true;

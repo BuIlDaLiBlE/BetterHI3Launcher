@@ -45,13 +45,13 @@
     <PackageReference Include="Fody" Version="6.9.3" PrivateAssets="all" />
     <PackageReference Include="AssetsTools.NET" Version="2.0.12" />
     <PackageReference Include="ini-parser" Version="3.4.0" />
-    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.1" />
     <PackageReference Include="Microsoft.Bcl.HashCode" Version="6.0.0" />
     <PackageReference Include="Microsoft.NETCore.Platforms" Version="7.0.4" />
     <PackageReference Include="NETStandard.Library" Version="2.0.3" />
     <PackageReference Include="Squid-Box.SevenZipSharp" Version="1.6.2.24" />
     <PackageReference Include="System.Buffers" Version="4.6.1" />
-    <PackageReference Include="System.Diagnostics.DiagnosticSource" Version="10.0.16" />
+    <PackageReference Include="System.Diagnostics.DiagnosticSource" Version="11.0.1" />
     <PackageReference Include="System.Globalization.Calendars" Version="4.3.0" />
     <PackageReference Include="System.IO.Compression" Version="4.3.0" />
     <PackageReference Include="System.IO.Compression.ZipFile" Version="4.3.0" />
@@ -60,9 +60,9 @@
     <PackageReference Include="System.Runtime.InteropServices.RuntimeInformation" Version="4.3.0" />
     <PackageReference Include="System.Security.Cryptography.Algorithms" Version="4.3.1" />
     <PackageReference Include="System.Security.Cryptography.X509Certificates" Version="4.3.2" />
-    <PackageReference Include="System.Text.Encoding.CodePages" Version="10.0.16" />
-    <PackageReference Include="System.Text.Json" Version="10.0.16" />
-    <PackageReference Include="System.Threading.Tasks.Dataflow" Version="10.0.16" />
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="11.0.1" />
+    <PackageReference Include="System.Text.Json" Version="11.0.1" />
+    <PackageReference Include="System.Threading.Tasks.Dataflow" Version="11.0.1" />
     <PackageReference Include="System.Xml.ReaderWriter" Version="4.3.1" />
     <PackageReference Include="WindowsAPICodePack-Core" Version="1.1.2" />
     <PackageReference Include="WindowsAPICodePack-Shell" Version="1.1.1" />
@@ -92,6 +92,13 @@
     <Reference Include="PresentationFramework" />
   </ItemGroup>
 
+
+  <!-- Exclude unnecessary files from Hi3Helper.* submodules -->
+  <ItemGroup>
+    <None Remove="Hi3Helper.*\**" />
+    <Compile Remove="Hi3Helper.*\**" />
+    <EmbeddedResource Remove="Hi3Helper.*\**" />
+  </ItemGroup>
 
   <!-- Embedded Files (including ones from Fody) -->
   <ItemGroup>
@@ -133,13 +140,8 @@
     </None>
   </ItemGroup>
 
-  <PropertyGroup Condition="'$(SophonTestBuild)' == 'true'">
-    <DefineConstants>$(DefineConstants);SOPHON_TEST_BUILD</DefineConstants>
-  </PropertyGroup>
-
   <ItemGroup>
-    <Compile Remove="ThirdParty\**\*.cs" />
-    <ProjectReference Include="ThirdParty\Hi3Helper.Sophon\Hi3Helper.Sophon.Universal.csproj" />
+    <ProjectReference Include="Hi3Helper.Sophon\Hi3Helper.Sophon.Universal.csproj" />
     <PackageReference Include="Hi3Helper.ZstdNet" Version="1.7.1" GeneratePathProperty="true" ExcludeAssets="build" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
