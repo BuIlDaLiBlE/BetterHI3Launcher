@@ -1,6 +1,4 @@
-﻿using Microsoft.Win32;
-using Newtonsoft.Json;
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -14,6 +12,9 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shell;
+using BetterHI3Launcher.Utility.Json;
+using Microsoft.Win32;
+using JsonSerializerNew = System.Text.Json.JsonSerializer;
 
 namespace BetterHI3Launcher
 {
@@ -40,11 +41,6 @@ namespace BetterHI3Launcher
 			}
 			if(LegacyBoxActive)
 			{
-				return;
-			}
-			if(Mirror == HI3Mirror.BpNetwork)
-			{
-				new DialogWindow(App.TextStrings["contextmenu_download_cache"], App.TextStrings["msgbox_feature_not_available_msg"]).ShowDialog();
 				return;
 			}
 			int game_language_int;
@@ -118,84 +114,13 @@ namespace BetterHI3Launcher
 
 		private async Task CM_Repair_Click(object sender, RoutedEventArgs e)
 		{
-			if(Status != LauncherStatus.Ready)
-			{
-				return;
-			}
-			if(LegacyBoxActive)
-			{
-				return;
-			}
+			if(Status != LauncherStatus.Ready || LegacyBoxActive || PreloadDownload) return;
 
-			Status = LauncherStatus.CheckingUpdates;
-			Dispatcher.Invoke(() => {ProgressText.Text = App.TextStrings["progresstext_fetching_hashes"];});
-			Log("Fetching repair data...");
-			try
-			{
-				string server;
-				switch((int)Server)
-				{
-					case 0:
-						server = "global";
-						break;
-					case 1:
-						server = "os";
-						break;
-					case 2:
-						server = "cn";
-						break;
-					case 3:
-						server = "tw";
-						break;
-					case 4:
-						server = "kr";
-						break;
-					case 5:
-						server = "jp";
-						break;
-					default:
-						throw new NotSupportedException("This server is not supported.");
-				}
-				var web_client = new BpWebClient();
-				await Task.Run(() =>
-				{
-					OnlineRepairInfo = JsonConvert.DeserializeObject<dynamic>(web_client.DownloadString($"{OnlineVersionInfo.launcher_info.links.repair.ToString()}={server}"));
-				});
-				if(OnlineRepairInfo.status == "success")
-				{
-					Log("success!", false);
-					OnlineRepairInfo = OnlineRepairInfo.repair_info;
-					if(OnlineRepairInfo.game_version != LocalVersionInfo.game_info.version && !App.AdvancedFeatures)
-					{
-						ProgressText.Text = string.Empty;
-						ProgressBar.Visibility = Visibility.Collapsed;
-						FlashMainWindow();
-						new DialogWindow(App.TextStrings["contextmenu_repair"], App.TextStrings["msgbox_repair_1_msg"]).ShowDialog();
-					}
-					else
-					{
-						Dispatcher.Invoke(() =>
-						{
-							RepairBox.Visibility = Visibility.Visible;
-							RepairBoxMessageTextBlock.Text = string.Format(App.TextStrings["repairbox_msg"], OnlineRepairInfo.mirrors, OnlineVersionInfo.game_info.mirror.maintainer.ToString());
-						});
-						LegacyBoxActive = true;
-					}
-				}
-				else
-				{
-					Status = LauncherStatus.Error;
-					Log($"Failed to fetch repair data: {OnlineRepairInfo.status_message}", true, 1);
-					new DialogWindow(App.TextStrings["msgbox_net_error_title"], string.Format(App.TextStrings["msgbox_net_error_msg"], OnlineRepairInfo.status_message)).ShowDialog();
-				}
-			}
-			catch(Exception ex)
-			{
-				Status = LauncherStatus.Error;
-				Log($"Failed to fetch repair data:\n{ex}", true, 1);
-				Dispatcher.Invoke(() => {new DialogWindow(App.TextStrings["msgbox_net_error_title"], string.Format(App.TextStrings["msgbox_net_error_msg"], ex.Message)).ShowDialog();});
-			}
-			Status = LauncherStatus.Ready;
+			if(LocalVersionInfo == null || !File.Exists(GameExePath)) return;
+
+			if(new DialogWindow(App.TextStrings["contextmenu_repair"], App.TextStrings["msgbox_repair_1_msg"], DialogWindow.DialogType.Question).ShowDialog() != true) return;
+
+			await DownloadGameFile(true);
 		}
 
 		private async Task CM_Move_Click(object sender, RoutedEventArgs e)
@@ -455,7 +380,7 @@ namespace BetterHI3Launcher
 			{
 				var key = Registry.CurrentUser.OpenSubKey(GameRegistryPath);
 				string value = "GENERAL_DATA_V2_PersonalGraphicsSettingV2_h3480068519";
-				if(key == null || key.GetValue(value) == null || key.GetValueKind(value) != RegistryValueKind.Binary)
+				if(key == null || key.GetValue(value) is not byte[] value_before || key.GetValueKind(value) != RegistryValueKind.Binary)
 				{
 					try
 					{
@@ -467,18 +392,18 @@ namespace BetterHI3Launcher
 					new DialogWindow(App.TextStrings["msgbox_registry_error_title"], $"{App.TextStrings["msgbox_registry_empty_1_msg"]}\n{App.TextStrings["msgbox_registry_empty_3_msg"]}").ShowDialog();
 					return;
 				}
-				var value_before = key.GetValue(value);
-				var json = JsonConvert.DeserializeObject<dynamic>(Encoding.UTF8.GetString((byte[])value_before));
-				if(json == null)
+
+				var json = DynamicJson.Parse(value_before.AsSpan());
+				if(json == default)
 				{
 					new DialogWindow(App.TextStrings["msgbox_registry_error_title"], $"{App.TextStrings["msgbox_registry_empty_1_msg"]}\n{App.TextStrings["msgbox_registry_empty_3_msg"]}").ShowDialog();
 					return;
 				}
 				key.Close();
 				FPSInputBox.Visibility = Visibility.Visible;
-				if(json.TargetFrameRateForInLevel != null)
+				if(json["TargetFrameRateForInLevel"] != default)
 				{
-					FPSLimitInputBoxTextBox.Text = json.TargetFrameRateForInLevel;
+					FPSLimitInputBoxTextBox.Text = json["TargetFrameRateForInLevel"];
 				}
 				else
 				{
@@ -508,7 +433,7 @@ namespace BetterHI3Launcher
 			{
 				var key = Registry.CurrentUser.OpenSubKey(GameRegistryPath, true);
 				string value = "GENERAL_DATA_V2_ScreenSettingData_h1916288658";
-				if(key == null || key.GetValue(value) == null || key.GetValueKind(value) != RegistryValueKind.Binary)
+				if(key == null || key.GetValue(value) is not byte[] value_before || key.GetValueKind(value) != RegistryValueKind.Binary)
 				{
 					try
 					{
@@ -520,9 +445,8 @@ namespace BetterHI3Launcher
 					new DialogWindow(App.TextStrings["msgbox_registry_error_title"], $"{App.TextStrings["msgbox_registry_empty_1_msg"]}\n{App.TextStrings["msgbox_registry_empty_3_msg"]}").ShowDialog();
 					return;
 				}
-				var value_before = key.GetValue(value);
-				var json = JsonConvert.DeserializeObject<dynamic>(Encoding.UTF8.GetString((byte[])value_before));
-				if(json == null)
+				var json = DynamicJson.Parse(value_before.AsSpan());
+				if(json == default)
 				{
 					new DialogWindow(App.TextStrings["msgbox_registry_error_title"], $"{App.TextStrings["msgbox_registry_empty_1_msg"]}\n{App.TextStrings["msgbox_registry_empty_3_msg"]}").ShowDialog();
 					return;
@@ -530,25 +454,25 @@ namespace BetterHI3Launcher
 				key.Close();
 				ResolutionInputBox.Visibility = Visibility.Visible;
 
-				if(json.width != null)
+				if(json["width"] != default)
 				{
-					ResolutionInputBoxWidthTextBox.Text = json.width;
+					ResolutionInputBoxWidthTextBox.Text = json["width"];
 				}
 				else
 				{
 					ResolutionInputBoxWidthTextBox.Text = "720";
 				}
-				if(json.height != null)
+				if(json["height"] != default)
 				{
-					ResolutionInputBoxHeightTextBox.Text = json.height;
+					ResolutionInputBoxHeightTextBox.Text = json["height"];
 				}
 				else
 				{
 					ResolutionInputBoxHeightTextBox.Text = "480";
 				}
-				if(json.isfullScreen != null)
+				if(json["isfullScreen"] != default)
 				{
-					ResolutionInputBoxFullscreenCheckbox.IsChecked = json.isfullScreen;
+					ResolutionInputBoxFullscreenCheckbox.IsChecked = json["isfullScreen"];
 				}
 				else
 				{
@@ -581,7 +505,7 @@ namespace BetterHI3Launcher
 				var dialog = new DialogWindow(App.TextStrings["contextmenu_custom_launch_options"], App.TextStrings["msgbox_custom_launch_options_msg"], DialogWindow.DialogType.CustomLaunchOptions);
 				try
 				{
-					dialog.CustomLaunchOptionsTextBox.Text = LocalVersionInfo.launch_options.ToString().Trim();
+					dialog.CustomLaunchOptionsTextBox.Text = LocalVersionInfo.LaunchOptions?.Trim() ?? "";
 				}catch{}
 				if(dialog.ShowDialog() == false)
 				{
@@ -590,14 +514,14 @@ namespace BetterHI3Launcher
 				string launch_options = dialog.CustomLaunchOptionsTextBox.Text.Trim();
 				if(string.IsNullOrEmpty(launch_options))
 				{
-					LocalVersionInfo.Remove("launch_options");
+					LocalVersionInfo.LaunchOptions = null;
 				}
 				else
 				{
-					LocalVersionInfo.launch_options = launch_options;
+					LocalVersionInfo.LaunchOptions = launch_options;
 				}
 				Log("Saving launch options...");
-				BpUtility.WriteToRegistry(RegistryVersionInfo, Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(LocalVersionInfo)), RegistryValueKind.Binary);
+				BpUtility.WriteToRegistry(RegistryVersionInfo, Encoding.UTF8.GetBytes(JsonSerializerNew.Serialize(LocalVersionInfo, JsonParseContext.Default.LocalVersionInfo)), RegistryValueKind.Binary);
 				Log("success!", false);
 			}
 			catch(Exception ex)
@@ -702,16 +626,14 @@ namespace BetterHI3Launcher
 				if((bool)dialog.CustomBackgroundDeleteRadioButton.IsChecked)
 				{
 					Log("Deleting custom background...");
-					BackgroundImage.Source = (BitmapImage)Resources["BackgroundImage"];
-					BackgroundImage.Visibility = Visibility.Visible;
-					BackgroundMedia.Visibility = Visibility.Collapsed;
-					BackgroundMedia.Source = null;
+					customBackgroundActive = false;
 					string custom_background_path = Path.Combine(App.LauncherBackgroundsPath, App.LauncherRegKey.GetValue("CustomBackgroundName").ToString());
 					BpUtility.DeleteFromRegistry("CustomBackgroundName");
 					if(DeleteFile(custom_background_path))
 					{
 						Log("success!", false);
 					}
+					ApplyOfficialBackground();
 					return;
 				}
 			}
@@ -771,6 +693,45 @@ namespace BetterHI3Launcher
 			ToggleLog(item.IsChecked);
 		}
 
+		private void EnsureOfficialBackgroundImage()
+		{
+			if(!string.IsNullOrEmpty(officialBackgroundImagePath) && File.Exists(officialBackgroundImagePath))
+			{
+				return;
+			}
+			if(string.IsNullOrEmpty(officialBackgroundImageUrl))
+			{
+				return;
+			}
+			string path = DownloadBackgroundFile(officialBackgroundImageUrl, "background image");
+			if(!string.IsNullOrEmpty(path) && File.Exists(path))
+			{
+				Resources["BackgroundImage"] = new BitmapImage(new Uri(path));
+				officialBackgroundImagePath = path;
+			}
+		}
+
+		private void CM_AnimatedBackground_Click(object sender, RoutedEventArgs e)
+		{
+			var item = sender as MenuItem;
+			item.IsChecked = !item.IsChecked;
+			App.AnimatedBackground = item.IsChecked;
+			Log(item.IsChecked ? "Enabled animated background" : "Disabled animated background");
+			try
+			{
+				BpUtility.WriteToRegistry("AnimatedBackground", item.IsChecked ? 1 : 0, RegistryValueKind.DWord);
+			}
+			catch(Exception ex)
+			{
+				Log($"Failed to write value with key AnimatedBackground to registry:\n{ex}", true, 1);
+			}
+			if(!App.AnimatedBackground)
+			{
+				EnsureOfficialBackgroundImage();
+			}
+			ApplyOfficialBackground();
+		}
+
 		private void CM_Sounds_Click(object sender, RoutedEventArgs e)
 		{
 			var item = sender as MenuItem;
@@ -801,7 +762,7 @@ namespace BetterHI3Launcher
 			{
 				return;
 			}
-			if(Status == LauncherStatus.Downloading || Status == LauncherStatus.Verifying || Status == LauncherStatus.Unpacking || Status == LauncherStatus.Uninstalling || Status == LauncherStatus.Working || Status == LauncherStatus.Preloading || Status == LauncherStatus.PreloadVerifying)
+			if(Status == LauncherStatus.Downloading || Status == LauncherStatus.Verifying || Status == LauncherStatus.Uninstalling || Status == LauncherStatus.Working || Status == LauncherStatus.Preloading || Status == LauncherStatus.PreloadVerifying)
 			{
 				return;
 			}
@@ -835,7 +796,12 @@ namespace BetterHI3Launcher
 				{
 					return;
 				}
-				DeleteFile(GameArchiveTempPath);
+				bool wasInstalled = LocalVersionInfo?.GameInfo?.IsInstalled ?? false;
+				DownloadPaused = false;
+				if(!wasInstalled)
+				{
+					ResetVersionInfo(true);
+				}
 			}
 
 			try
@@ -941,11 +907,13 @@ namespace BetterHI3Launcher
 			{
 				if(item.GetType() == typeof(MenuItem))
 				{
-					if(item.Header.ToString() == App.TextStrings["contextmenu_web_profile"] ||
+					if(item.Header.ToString() == App.TextStrings["contextmenu_open_screenshots_dir"] ||
+					   item.Header.ToString() == App.TextStrings["contextmenu_web_profile"] ||
 					   item.Header.ToString() == App.TextStrings["contextmenu_feedback"] ||
 					   item.Header.ToString() == App.TextStrings["contextmenu_changelog"] ||
 					   item.Header.ToString() == App.TextStrings["contextmenu_language"] ||
 					   item.Header.ToString() == App.TextStrings["contextmenu_custom_background"] ||
+					   item.Header.ToString() == App.TextStrings["contextmenu_animated_background"] ||
 					   item.Header.ToString() == App.TextStrings["contextmenu_show_log"] ||
 					   item.Header.ToString() == App.TextStrings["contextmenu_sounds"] ||
 					   item.Header.ToString() == App.TextStrings["contextmenu_about"])
@@ -989,10 +957,10 @@ namespace BetterHI3Launcher
 			{
 				try
 				{
-					var json = JsonConvert.DeserializeObject<dynamic>(File.ReadAllText(App.LauncherTranslationsFile));
-					foreach(var kvp in json[lang])
+					var json = DynamicJson.Parse(File.ReadAllText(App.LauncherTranslationsFile));
+					foreach(var kvp in json[lang].EnumerateObject())
 					{
-						App.TextStrings[kvp.Name] = kvp.Value.ToString();
+						App.TextStrings[kvp.Key] = kvp.Value.ToString();
 					}
 					App.LauncherLanguage = lang;
 				}
@@ -1062,7 +1030,10 @@ namespace BetterHI3Launcher
 					{
 						int timeout = 3000;
 						var old_source = BackgroundMedia.Source;
+						bool was_visible = BackgroundMedia.Visibility == Visibility.Visible && old_source != null;
+						BackgroundMedia.Stop();
 						BackgroundMedia.Source = new Uri(path);
+						BackgroundMedia.Play();
 						while(timeout > 0)
 						{
 							if(BackgroundMedia.NaturalDuration.HasTimeSpan && BackgroundMedia.NaturalDuration.TimeSpan.TotalMilliseconds > 0)
@@ -1080,7 +1051,12 @@ namespace BetterHI3Launcher
 							timeout -= 100;
 							Thread.Sleep(100);
 						}
+						BackgroundMedia.Stop();
 						BackgroundMedia.Source = old_source;
+						if(was_visible && IsBackgroundPlaybackAllowed)
+						{
+							BackgroundMedia.Play();
+						}
 					}catch{}
 				}
 			}
@@ -1089,6 +1065,132 @@ namespace BetterHI3Launcher
 				format = -1;
 			}
 			return Tuple.Create(name, format, is_recommended_resolution);
+		}
+
+		private bool IsBackgroundPlaybackAllowed => WindowState != WindowState.Minimized && IsVisible && IsActive;
+
+		private void PauseBackgroundPlayback()
+		{
+			if(BackgroundMedia.Visibility != Visibility.Visible || BackgroundMedia.Source == null)
+			{
+				return;
+			}
+			try
+			{
+				BackgroundMedia.Pause();
+			}
+			catch{}
+		}
+
+		private void ResumeBackgroundPlayback()
+		{
+			if(!IsBackgroundPlaybackAllowed || BackgroundMedia.Visibility != Visibility.Visible || BackgroundMedia.Source == null)
+			{
+				return;
+			}
+			try
+			{
+				BackgroundMedia.Play();
+			}
+			catch{}
+		}
+
+		private void MainWindow_StateChanged(object sender, EventArgs e)
+		{
+			if(WindowState == WindowState.Minimized)
+			{
+				PauseBackgroundPlayback();
+			}
+			else if(WindowState == WindowState.Normal || WindowState == WindowState.Maximized)
+			{
+				ResumeBackgroundPlayback();
+			}
+		}
+
+		private void MainWindow_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+		{
+			if(IsVisible)
+			{
+				ResumeBackgroundPlayback();
+			}
+			else
+			{
+				PauseBackgroundPlayback();
+			}
+		}
+
+		private void MainWindow_Activated(object sender, EventArgs e)
+		{
+			ResumeBackgroundPlayback();
+		}
+
+		private void MainWindow_Deactivated(object sender, EventArgs e)
+		{
+			PauseBackgroundPlayback();
+		}
+
+		private void BackgroundMedia_MediaEnded(object sender, RoutedEventArgs e)
+		{
+			BackgroundMedia.Position = TimeSpan.FromMilliseconds(1);
+			if(IsBackgroundPlaybackAllowed)
+			{
+				BackgroundMedia.Play();
+			}
+		}
+
+		private void BackgroundMedia_MediaFailed(object sender, ExceptionRoutedEventArgs e)
+		{
+			Log($"Failed to play background video: {e.ErrorException.Message}", true, 2);
+			BackgroundMedia.Stop();
+			BackgroundMedia.Source = null;
+			BackgroundMedia.Visibility = Visibility.Collapsed;
+			if(!customBackgroundActive && !string.IsNullOrEmpty(officialBackgroundImagePath) && File.Exists(officialBackgroundImagePath))
+			{
+				BackgroundImage.Source = (BitmapImage)Resources["BackgroundImage"];
+				BackgroundImage.Visibility = Visibility.Visible;
+			}
+		}
+
+		private void ApplyOfficialBackground()
+		{
+			if(customBackgroundActive)
+			{
+				BackgroundThemeImage.Visibility = Visibility.Collapsed;
+				return;
+			}
+			bool has_image = !string.IsNullOrEmpty(officialBackgroundImagePath) && File.Exists(officialBackgroundImagePath);
+			bool use_video = App.AnimatedBackground && !string.IsNullOrEmpty(officialBackgroundVideoPath) && File.Exists(officialBackgroundVideoPath);
+			BackgroundMedia.Stop();
+			BackgroundMedia.Source = null;
+			BackgroundMedia.Visibility = Visibility.Collapsed;
+			if(has_image)
+			{
+				XamlAnimatedGif.AnimationBehavior.SetSourceUri(BackgroundImage, null);
+				BackgroundImage.Source = (BitmapImage)Resources["BackgroundImage"];
+				BackgroundImage.Visibility = Visibility.Visible;
+			}
+			else
+			{
+				BackgroundImage.Visibility = Visibility.Collapsed;
+			}
+			if(use_video)
+			{
+				BackgroundMedia.Source = new Uri(officialBackgroundVideoPath);
+				BackgroundMedia.Visibility = Visibility.Visible;
+				if(IsBackgroundPlaybackAllowed)
+				{
+					BackgroundMedia.Play();
+				}
+			}
+			if(!string.IsNullOrEmpty(officialBackgroundThemePath) && File.Exists(officialBackgroundThemePath))
+			{
+				BackgroundThemeImage.Source = (BitmapImage)Resources["BackgroundThemeImage"];
+				BackgroundThemeImage.Visibility = Visibility.Visible;
+			}
+			else
+			{
+				BackgroundThemeImage.Visibility = Visibility.Collapsed;
+			}
 		}
 
 		private void SetCustomBackgroundFile(string path, bool new_file = false)
@@ -1101,6 +1203,8 @@ namespace BetterHI3Launcher
 				bool is_recommended_resolution = file_info.Item3;
 				if(format > 0)
 				{
+					customBackgroundActive = true;
+					BackgroundThemeImage.Visibility = Visibility.Collapsed;
 					if(new_file)
 					{
 						if(!is_recommended_resolution)
@@ -1122,6 +1226,8 @@ namespace BetterHI3Launcher
 					}
 					BackgroundImage.Visibility = Visibility.Collapsed;
 					BackgroundImage.Source = (BitmapImage)Resources["BackgroundImage"];
+					XamlAnimatedGif.AnimationBehavior.SetSourceUri(BackgroundImage, null);
+					BackgroundMedia.Stop();
 					BackgroundMedia.Visibility = Visibility.Collapsed;
 					BackgroundMedia.Source = null;
 				}
@@ -1156,10 +1262,10 @@ namespace BetterHI3Launcher
 					case 3:
 						BackgroundMedia.Visibility = Visibility.Visible;
 						BackgroundMedia.Source = new Uri(path);
-						BackgroundMedia.MediaEnded += (object sender, RoutedEventArgs e) =>
+						if(IsBackgroundPlaybackAllowed)
 						{
-							BackgroundMedia.Position = TimeSpan.FromMilliseconds(1);
-						};
+							BackgroundMedia.Play();
+						}
 						break;
 					default:
 						if(new_file)
@@ -1267,6 +1373,17 @@ namespace BetterHI3Launcher
 			}
 		}
 
+		private void AnimatedBackgroundCommand_Executed(object sender, ExecutedRoutedEventArgs e)
+		{
+			var item = BpUtility.GetMenuItem(OptionsContextMenu.Items, App.TextStrings["contextmenu_animated_background"]);
+			if(item.IsEnabled)
+			{
+				var peer = new MenuItemAutomationPeer(item);
+				var inv_prov = peer.GetPattern(PatternInterface.Invoke) as IInvokeProvider;
+				inv_prov.Invoke();
+			}
+		}
+
 		private void ToggleLogCommand_Executed(object sender, ExecutedRoutedEventArgs e)
 		{
 			var item = BpUtility.GetMenuItem(OptionsContextMenu.Items, App.TextStrings["contextmenu_show_log"]);
@@ -1282,17 +1399,6 @@ namespace BetterHI3Launcher
 		{
 			var item = BpUtility.GetMenuItem(OptionsContextMenu.Items, App.TextStrings["contextmenu_sounds"]);
 			if(item.IsEnabled)
-			{
-				var peer = new MenuItemAutomationPeer(item);
-				var inv_prov = peer.GetPattern(PatternInterface.Invoke) as IInvokeProvider;
-				inv_prov.Invoke();
-			}
-		}
-
-		private void AboutCommand_Executed(object sender, ExecutedRoutedEventArgs e)
-		{
-			var item = BpUtility.GetMenuItem(OptionsContextMenu.Items, App.TextStrings["contextmenu_about"]);
-			if(item.IsEnabled && !LegacyBoxActive)
 			{
 				var peer = new MenuItemAutomationPeer(item);
 				var inv_prov = peer.GetPattern(PatternInterface.Invoke) as IInvokeProvider;

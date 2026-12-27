@@ -7,8 +7,6 @@ A much better Honkai Impact 3rd launcher. Here are the key points:
 * Supports all game servers (Global, SEA, CN, TW/HK/MO, KR and JP), can install and switch between them freely
   * **Please note that Steam version is not supported**
   * Epic Games version is technically supported, however to make purchases via Epic Games you have to launch the game using Epic Games Launcher
-* Uses parallel downloading mechanism: Instead of downloading the game as one continuous stream of data it is now divided to several chunks, which really speeds up the download process
-* Has mirror server support so you have alternaive sources of getting the game
 * Other various useful features:
   * Downloading game cache - helps you get through the "Updating settings" step in-game
   * Repairing game files - uses a slightly different method compared to the official launcher which may provide a better help
@@ -55,4 +53,4 @@ After I verify your submission and implement it I will list your name in the "Ab
 Translations may need updating in the future as I keep adding and changing things so it would be a huge help if you subscribe to the issue so that you can receive notifications whenever I will be needing more help (won't be very often, I promise!). Thank you in advance!
 
 ## Special thanks
-To @neon-nyan for generous contribution and maintenance of [Hi3Helper.Http](https://github.com/CollapseLauncher/Hi3Helper.Http) - the parallel downloader
+To [@neon-nyan](https://github.com/neon-nyan) for [Hi3Helper.Http](https://github.com/CollapseLauncher/Hi3Helper.Http), [Hi3Helper.Sophon](https://github.com/CollapseLauncher/Hi3Helper.Sophon) and upkeeping of the launcher
