@@ -13,6 +13,10 @@
 		WindowStartupLocation="CenterScreen"
 		ContentRendered="Window_ContentRendered"
 		Closing="MainWindow_Closing"
+		StateChanged="MainWindow_StateChanged"
+		IsVisibleChanged="MainWindow_IsVisibleChanged"
+		Activated="MainWindow_Activated"
+		Deactivated="MainWindow_Deactivated"
 		UseLayoutRounding="True"
 		TextOptions.TextFormattingMode="Display"
 		TextOptions.TextRenderingMode="ClearType"
@@ -29,15 +33,16 @@
 		<CommandBinding Command="{x:Static local:MainWindow.FeedbackCommand}" Executed="FeedbackCommand_Executed"/>
 		<CommandBinding Command="{x:Static local:MainWindow.ChangelogCommand}" Executed="ChangelogCommand_Executed"/>
 		<CommandBinding Command="{x:Static local:MainWindow.CustomBackgroundCommand}" Executed="CustomBackgroundCommand_Executed"/>
+		<CommandBinding Command="{x:Static local:MainWindow.AnimatedBackgroundCommand}" Executed="AnimatedBackgroundCommand_Executed"/>
 		<CommandBinding Command="{x:Static local:MainWindow.ToggleLogCommand}" Executed="ToggleLogCommand_Executed"/>
 		<CommandBinding Command="{x:Static local:MainWindow.ToggleSoundsCommand}" Executed="ToggleSoundsCommand_Executed"/>
-		<CommandBinding Command="{x:Static local:MainWindow.AboutCommand}" Executed="AboutCommand_Executed"/>
 	</Window.CommandBindings>
 	<Window.Resources>
 		<local:ProgressToAngleConverter x:Key="ProgressConverter"/>
 		<FontFamily x:Key="Font">/BetterHI3Launcher;component/Assets/Fonts/#FZLanTingHei-B-GBK</FontFamily>
 		<FontFamily x:Key="FontStatic">/BetterHI3Launcher;component/Assets/Fonts/#FZLanTingHei-B-GBK</FontFamily>
 		<BitmapImage x:Key="BackgroundImage" UriSource=""/>
+		<BitmapImage x:Key="BackgroundThemeImage" UriSource=""/>
 		<BitmapImage x:Key="PreloadCircle" UriSource="/Assets/Images/Button_Preload_Circle.png"/>
 		<BitmapImage x:Key="PreloadCheckmark" UriSource="/Assets/Images/Button_Preload_Checkmark.png"/>
 		<ImageBrush x:Key="BackgroundShadow" ImageSource="/Assets/Images/BackgroundShadow.png"/>
@@ -548,7 +553,8 @@
 	<Grid>
 		<Grid Name="Grid" Width="1280" Height="730">
 			<Image Name="BackgroundImage" Stretch="Fill" Source="{DynamicResource BackgroundImage}"/>
-			<MediaElement Name="BackgroundMedia" IsMuted="True" Stretch="Fill" Focusable="False" ScrubbingEnabled="True" Visibility="Collapsed"/>
+			<MediaElement Name="BackgroundMedia" IsMuted="True" Stretch="Fill" Focusable="False" ScrubbingEnabled="True" LoadedBehavior="Manual" UnloadedBehavior="Manual" Visibility="Collapsed" MediaEnded="BackgroundMedia_MediaEnded" MediaFailed="BackgroundMedia_MediaFailed"/>
+			<Image Name="BackgroundThemeImage" Stretch="Fill" IsHitTestVisible="False" Source="{DynamicResource BackgroundThemeImage}" Visibility="Collapsed"/>
 			<Grid Name="TitleBar" VerticalAlignment="Top">
 				<Rectangle Height="32" Fill="#D8141414"/>
 				<StackPanel Orientation="Horizontal">
@@ -576,7 +582,7 @@
 				</TextBlock>
 				<StackPanel HorizontalAlignment="Center">
 					<ProgressBar Name="ProgressBar" Style="{StaticResource ProgressBarStyle}" Margin="0,0,0,5" Height="5" Visibility="Collapsed"/>
-					<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,5">
+					<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,10">
 						<TextBlock Name="ServerLabel" Margin="0,0,5,0" Foreground="White" FontFamily="{DynamicResource Font}" FontSize="16">
 							<TextBlock.Effect>
 								<DropShadowEffect BlurRadius="1" ShadowDepth="2"/>
@@ -589,17 +595,6 @@
 							<ComboBoxItem Content="TW/HK/MO"/>
 							<ComboBoxItem Content="KR"/>
 							<ComboBoxItem Content="JP"/>
-						</ComboBox>
-					</StackPanel>
-					<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,10">
-						<TextBlock Name="MirrorLabel" Margin="0,0,5,0" Foreground="White" FontFamily="{DynamicResource Font}" FontSize="16">
-							<TextBlock.Effect>
-								<DropShadowEffect BlurRadius="1" ShadowDepth="2"/>
-							</TextBlock.Effect>
-						</TextBlock>
-						<ComboBox Name="MirrorDropdown" Width="120" Height="20" DropDownOpened="MirrorDropdown_Opened" SelectionChanged="MirrorDropdown_Changed">
-							<ComboBoxItem Content="HoYoverse"/>
-							<ComboBoxItem Content="Bp Network"/>
 						</ComboBox>
 					</StackPanel>
 				</StackPanel>
@@ -746,22 +741,6 @@
 					</StackPanel>
 					<Image gif:AnimationBehavior.SourceUri="Assets/Images/HoV_Dance.gif" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16,25,0,18" Width="128"/>
 					<Button Name="IntroBoxCloseButton" Style="{DynamicResource BoxCloseButtonStyle}" Click="IntroBoxCloseButton_Click"/>
-				</Grid>
-			</Grid>
-			<Grid Name="RepairBox" Background="#80000000" Visibility="Collapsed">
-				<Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="644" Background="#C8FFFFFF">
-					<StackPanel>
-						<StackPanel>
-							<TextBlock Name="RepairBoxTitleTextBlock" Margin="25,5,25,5" FontFamily="{DynamicResource Font}" FontWeight="Bold" FontSize="15" TextAlignment="Center"/>
-							<TextBlock Name="RepairBoxMessageTextBlock" Margin="22,0,22,5" FontFamily="Segoe UI" TextWrapping="Wrap"/>
-						</StackPanel>
-						<StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-							<Button Name="RepairBoxYesButton" Style="{DynamicResource WhiteButtonStyle}" Click="RepairBoxYesButton_Click"/>
-							<Button Name="RepairBoxNoButton" Style="{DynamicResource WhiteButtonStyle}" Click="RepairBoxCloseButton_Click"/>
-							<Button Name="RepairBoxGenerateButton" Style="{DynamicResource WhiteButtonStyle}" Click="RepairBoxGenerateButton_Click"/>
-						</StackPanel>
-					</StackPanel>
-					<Button Name="RepairBoxCloseButton" Style="{DynamicResource BoxCloseButtonStyle}" Click="RepairBoxCloseButton_Click"/>
 				</Grid>
 			</Grid>
 			<Grid Name="FPSInputBox" Background="#80000000" Visibility="Collapsed">

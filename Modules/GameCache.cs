@@ -283,11 +283,7 @@ namespace BetterHI3Launcher
 
 						if(file.Exists)
 						{
-							if(CalculateCRC(file.FullName, hash_salt) == cache_files[i].CRC)
-							{
-								if(App.AdvancedFeatures) Log($"File OK: {path}");
-							}
-							else
+							if(CalculateCRC(file.FullName, hash_salt) != cache_files[i].CRC)
 							{
 								bad_files.Add(cache_files[i]);
 								Log($"File corrupted: {path}");

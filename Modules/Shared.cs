@@ -21,10 +21,6 @@ namespace BetterHI3Launcher
 	{
 		GLB, SEA, CN, TW, KR, JP
 	}
-	public enum HI3Mirror
-	{
-		miHoYo, BpNetwork
-	}
 
 	public class HttpProp
 	{

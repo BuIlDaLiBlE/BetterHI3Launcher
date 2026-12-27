@@ -13,7 +13,6 @@ using System.Windows.Media.Imaging;
 using BetterHI3Launcher.Config;
 using BetterHI3Launcher.Utility;
 using BetterHI3Launcher.Utility.Json;
-using Hi3Helper.Http;
 using IniParser;
 using IniParser.Model;
 using Microsoft.Win32;
@@ -61,7 +60,7 @@ namespace BetterHI3Launcher
 							var data = parser.ReadFile(game_config_ini_file);
 							if(data["General"]["game_version"] != null)
 							{
-								if(data["General"]["game_version"] == HYPGamePackageData["main"]["major"]["version"].ToString())
+								if(data["General"]["game_version"] == HYPGameSophonData["main"]["major"]["version"].ToString() && (LocalVersionInfo.GameInfo?.IsInstalled ?? false))
 								{
 									(LocalVersionInfo.GameInfo ??= new GameInfo()).IsInstalled = true;
 								}
@@ -85,13 +84,6 @@ namespace BetterHI3Launcher
 						else if(game_needs_update != 0)
 						{
 							PatchDownload = false;
-							if(game_needs_update == 2 && Mirror == HI3Mirror.miHoYo)
-							{
-								var url = HYPGamePackageData["main"]["patches"][PatchDownloadInt]["game_pkgs"][0]["url"].ToString();
-								GameArchiveName = BpUtility.GetFileNameFromUrl(url);
-								GameArchivePath = Path.Combine(GameInstallPath, GameArchiveName);
-								PatchDownload = true;
-							}
 							Log("The game requires an update!");
 							Status = LauncherStatus.UpdateAvailable;
 						}
@@ -149,10 +141,9 @@ namespace BetterHI3Launcher
 						{
 							Dispatcher.Invoke(() =>
 							{
-								if(HYPGamePackageData["pre_download"]["major"] != default)
+								if(SophonPreloadAvailable)
 								{
-									var path = Path.Combine(GameInstallPath, BpUtility.GetFileNameFromUrl(HYPGamePackageData["pre_download"]["major"]["game_pkgs"][0]["url"].ToString()));
-									if(File.Exists(path))
+									if(File.Exists(PreloadMarker()))
 									{
 										PreloadButton.Visibility = Visibility.Collapsed;
 										PreloadCheckmark.Visibility = Visibility.Visible;
@@ -185,7 +176,7 @@ namespace BetterHI3Launcher
 						Log("Ready to install the game");
 						if(server_changed)
 						{
-							FetchHYPGamePackageData();
+							FetchSophonMetadata();
 						}
 						DownloadPaused = false;
 						Status = LauncherStatus.Ready;
@@ -230,18 +221,18 @@ namespace BetterHI3Launcher
 			{
 				if(!App.Starting)
 				{
-					FetchHYPGamePackageData();
+					FetchSophonMetadata();
 				}
 
-				string online_game_version_str = HYPGamePackageData["main"]["major"]["version"].ToString();
+				string online_game_version_str = HYPGameSophonData["main"]["major"]["version"].ToString();
 				StructVersion online_game_version = new(online_game_version_str);
 				if(local_game_version != online_game_version &&
 				   local_game_version < online_game_version)
 				{
-					for(var i = 0; i < HYPGamePackageData["main"]["patches"].Node?.AsArray().Count; i++)
+					for(var i = 0; i < HYPGameSophonData["main"]["patches"].Node?.AsArray().Count; i++)
 					{
-						StructVersion onlineVersion = HYPGamePackageData["main"]["patches"][i]["version"];
-						if (onlineVersion == local_game_version)
+						StructVersion onlineVersion = HYPGameSophonData["main"]["patches"][i]["version"];
+						if(onlineVersion == local_game_version)
 						{
 							PatchDownloadInt = i;
 							return 2;
@@ -322,53 +313,44 @@ namespace BetterHI3Launcher
 						break;
 				}
 				Directory.CreateDirectory(App.LauncherBackgroundsPath);
-				string background_image_url;
-				string background_image_md5;
+				string background_image_url = null;
+				string background_video_url = null;
+				string background_theme_url = null;
 				using(HttpResponseMessage web_response = BpUtility.CreateWebRequest(url, HttpMethod.Get, 30000))
 				{
 					using(Stream data = web_response.Content.ReadAsStreamAsync().Result)
 					{
 						DynamicJson json = DynamicJson.Parse(data);
-						if (json["retcode"].ToInt() == 0)
+						if(json["retcode"].ToInt() == 0)
 						{
 							if(json["data"] != default && json["data"]["game_info_list"] != default && json["data"]["game_info_list"].Node?.AsArray().Count > 0)
 							{
-								background_image_url = json["data"]["game_info_list"][0]["backgrounds"][0]["background"]["url"];
+								DynamicJson backgrounds = json["data"]["game_info_list"][0]["backgrounds"];
+								if(backgrounds.Node?.AsArray().Count > 0)
+								{
+									DynamicJson background_info = backgrounds[0];
+									background_image_url = background_info["background"].IsObject ? (string)background_info["background"]["url"] : null;
+									background_video_url = background_info["video"].IsObject ? (string)background_info["video"]["url"] : null;
+									background_theme_url = background_info["theme"].IsObject ? (string)background_info["theme"]["url"] : null;
+								}
+								else
+								{
+									Log("Background image info is missing!", true, 2);
+									return;
+								}
 							}
 							else
 							{
 								Log("Background image info is missing!", true, 2);
-								BackgroundImageDownloading = false;
 								return;
 							}
 						}
 						else
 						{
 							Log($"Failed to fetch background image info: {json["message"]}", true, 2);
-							BackgroundImageDownloading = false;
 							return;
 						}
 					}
-				}
-				string background_image_name = BpUtility.GetFileNameFromUrl(background_image_url);
-				string background_image_path = Path.Combine(App.LauncherBackgroundsPath, background_image_name);
-				background_image_md5 = background_image_name.Split('_')[0].ToUpper();
-				bool Validate()
-				{
-					if(File.Exists(background_image_path))
-					{
-						string actual_md5 = BpUtility.CalculateMD5(background_image_path);
-						if(actual_md5 != background_image_md5)
-						{
-							Log($"Background image validation failed. Expected MD5: {background_image_md5}, got MD5: {actual_md5}", true, 2);
-						}
-						else
-						{
-							Dispatcher.Invoke(() => {Resources["BackgroundImage"] = new BitmapImage(new Uri(background_image_path));});
-							return true;
-						}
-					}
-					return false;
 				}
 				try
 				{
@@ -377,45 +359,114 @@ namespace BetterHI3Launcher
 						File.Move(file, Path.Combine(App.LauncherBackgroundsPath, Path.GetFileName(file)));
 					}
 				}catch{}
-				if(!Validate())
+				string background_image_path = null;
+				officialBackgroundImageUrl = background_image_url;
+				if(!string.IsNullOrEmpty(background_image_url))
 				{
-					DeleteFile(background_image_path, true);
-					int attempts = 3;
-					for(int i = 0; i < attempts; i++)
+					if(!App.AnimatedBackground)
 					{
-						if(!File.Exists(background_image_path))
+						background_image_path = DownloadBackgroundFile(background_image_url, "background image");
+					}
+					else
+					{
+						string cached_image_path = GetBackgroundFilePath(background_image_url);
+						if(File.Exists(cached_image_path) && string.Equals(BpUtility.CalculateMD5(cached_image_path), GetBackgroundFileMd5(background_image_url), StringComparison.OrdinalIgnoreCase))
 						{
-							Log("Downloading background image...");
-							Directory.CreateDirectory(App.LauncherDataPath);
-							var web_client = new BpWebClient();
-							web_client.DownloadFile(background_image_url, background_image_path);
-							Log("success!", false);
-						}
-						if(Validate())
-						{
-							break;
-						}
-						else
-						{
-							if(i == attempts - 1)
-							{
-								Log("Giving up...");
-								throw new CryptographicException("Verification failed");
-							}
-							else
-							{
-								DeleteFile(background_image_path, true);
-								Log("Attempting to download again...");
-							}
+							background_image_path = cached_image_path;
 						}
 					}
 				}
+				string background_video_path = DownloadBackgroundFile(background_video_url, "background video");
+				string background_theme_path = DownloadBackgroundFile(background_theme_url, "background theme");
+				Dispatcher.BeginInvoke(new Action(() =>
+				{
+					officialBackgroundImagePath = !string.IsNullOrEmpty(background_image_path) && File.Exists(background_image_path) ? background_image_path : null;
+					if(officialBackgroundImagePath != null)
+					{
+						Resources["BackgroundImage"] = new BitmapImage(new Uri(officialBackgroundImagePath));
+					}
+					officialBackgroundVideoPath = !string.IsNullOrEmpty(background_video_path) && File.Exists(background_video_path) ? background_video_path : null;
+					officialBackgroundThemePath = !string.IsNullOrEmpty(background_theme_path) && File.Exists(background_theme_path) ? background_theme_path : null;
+					if(officialBackgroundThemePath != null)
+					{
+						Resources["BackgroundThemeImage"] = new BitmapImage(new Uri(officialBackgroundThemePath));
+					}
+					ApplyOfficialBackground();
+				}));
 			}
 			catch(Exception ex)
 			{
 				Log($"Failed to download background image: {ex.Message}", true, 2);
 			}
-			BackgroundImageDownloading = false;
+			finally
+			{
+				BackgroundImageDownloading = false;
+			}
+		}
+
+		private string GetBackgroundFilePath(string url)
+		{
+			return Path.Combine(App.LauncherBackgroundsPath, BpUtility.GetFileNameFromUrl(url));
+		}
+
+		private string GetBackgroundFileMd5(string url)
+		{
+			return BpUtility.GetFileNameFromUrl(url).Split('_')[0].ToUpper();
+		}
+
+		private string DownloadBackgroundFile(string url, string description)
+		{
+			if(string.IsNullOrEmpty(url))
+			{
+				return null;
+			}
+			string path = GetBackgroundFilePath(url);
+			string expected_md5 = GetBackgroundFileMd5(url);
+			bool Validate()
+			{
+				if(File.Exists(path))
+				{
+					string actual_md5 = BpUtility.CalculateMD5(path);
+					if(actual_md5 != expected_md5)
+					{
+						Log($"Background {description} validation failed. Expected MD5: {expected_md5}, got MD5: {actual_md5}", true, 2);
+					}
+					else
+					{
+						return true;
+					}
+				}
+				return false;
+			}
+			if(Validate())
+			{
+				return path;
+			}
+			DeleteFile(path, true);
+			int attempts = 3;
+			for(int i = 0; i < attempts; i++)
+			{
+				if(!File.Exists(path))
+				{
+					Log($"Downloading {description}...");
+					Directory.CreateDirectory(App.LauncherDataPath);
+					var web_client = new BpWebClient();
+					web_client.DownloadFile(url, path);
+					Log("success!", false);
+				}
+				if(Validate())
+				{
+					return path;
+				}
+				if(i == attempts - 1)
+				{
+					Log($"Giving up downloading {description}...", true, 2);
+					return null;
+				}
+				DeleteFile(path, true);
+				Log("Attempting to download again...");
+			}
+			return null;
 		}
 
 		private string CheckForExistingGameDirectory(string path)
@@ -507,228 +558,6 @@ namespace BetterHI3Launcher
 			return -1;
 		}
 
-		private async Task DownloadGameFile()
-		{
-			try
-			{
-				string title;
-				long size = 0;
-				string url;
-				string md5;
-				bool abort = false;
-				if(Mirror == HI3Mirror.miHoYo)
-				{
-					title = GameArchiveName;
-					
-					if(!PatchDownload)
-					{
-						url = HYPGamePackageData["main"]["major"]["game_pkgs"][0]["url"];
-						md5 = HYPGamePackageData["main"]["major"]["game_pkgs"][0]["md5"];
-					}
-					else
-					{
-						url = HYPGamePackageData["main"]["patches"][PatchDownloadInt]["game_pkgs"][0]["url"];
-						md5 = HYPGamePackageData["main"]["patches"][PatchDownloadInt]["game_pkgs"][0]["md5"];
-					}
-				}
-				else
-				{
-					FileMetadata metadata = null;
-					DynamicJson game_archive = OnlineVersionInfo["game_info"]["mirror"]["bpnetwork"]["game_archive"];
-
-					switch (Server)
-					{
-						case HI3Server.GLB:
-							metadata = FetchFileMetadata(game_archive["global"]);
-							break;
-						case HI3Server.SEA:
-							metadata = FetchFileMetadata(game_archive["os"]);
-							break;
-						case HI3Server.CN:
-							metadata = FetchFileMetadata(game_archive["cn"]);
-							break;
-						case HI3Server.TW:
-							metadata = FetchFileMetadata(game_archive["tw"]);
-							break;
-						case HI3Server.KR:
-							metadata = FetchFileMetadata(game_archive["kr"]);
-							break;
-						case HI3Server.JP:
-							metadata = FetchFileMetadata(game_archive["jp"]);
-							break;
-					}
-					if(metadata == null)
-					{
-						return;
-					}
-					title = metadata.DownloadUrl;
-					url = metadata.DownloadUrl;
-					md5 = HYPGamePackageData["main"]["major"]["game_pkgs"][0]["md5"].ToString();
-					if(metadata.ModifiedDate < HYPGamePackageData["main"]["major"]["game_pkgs"][0]["last_modified"])
-					{
-						Status = LauncherStatus.Error;
-						Log("The selected mirror is outdated! Please use HoYoverse mirror for the time being.", true, 1);
-						new DialogWindow(App.TextStrings["msgbox_game_download_error_title"], App.TextStrings["msgbox_game_download_mirror_old_msg"]).ShowDialog();
-						Status = LauncherStatus.Ready;
-						GameUpdateCheck();
-						return;
-					}
-				}
-				md5 = md5.ToUpper();
-				GameArchiveTempPath = $"{GameArchivePath}_tmp";
-				Status = LauncherStatus.Downloading;
-				ProgressBar.IsIndeterminate = true;
-				if(File.Exists(GameArchivePath))
-				{
-					File.Move(GameArchivePath, GameArchiveTempPath);
-				}
-				if(!File.Exists(GameArchiveTempPath))
-				{
-					Log($"Starting to download game archive: {title} ({url})");
-					try
-					{
-						using(httpclient = new Http(true, 5, 1000, App.UserAgent))
-						{
-							httpprop = new HttpProp(url, GameArchiveTempPath);
-							token = new CancellationTokenSource();
-							httpclient.DownloadProgress += DownloadStatusChanged;
-							Dispatcher.Invoke(() =>
-							{
-								ProgressText.Text = string.Empty;
-								ProgressBar.Visibility = Visibility.Collapsed;
-								DownloadProgressBarStackPanel.Visibility = Visibility.Visible;
-								LaunchButton.IsEnabled = true;
-								LaunchButton.Content = App.TextStrings["button_cancel"];
-							});
-							await AssignAndRunHttpTaskOrThrow(httpclient.Download(httpprop.URL, httpprop.Out, httpprop.Thread, false, token.Token));
-							await AssignAndRunHttpTaskOrThrow(httpclient.Merge(token.Token));
-							httpclient.DownloadProgress -= DownloadStatusChanged;
-							Log("Successfully downloaded game archive");
-						}
-						Dispatcher.Invoke(() =>
-						{
-							ProgressText.Text = string.Empty;
-							DownloadProgressBarStackPanel.Visibility = Visibility.Collapsed;
-							LaunchButton.Content = App.TextStrings["button_launch"];
-						});
-					}
-					catch(OperationCanceledException)
-					{
-						httpclient.DownloadProgress -= DownloadStatusChanged;
-						return;
-					}
-				}
-
-				try
-				{
-					if(abort)
-					{
-						return;
-					}
-					await Task.Run(() =>
-					{
-						Log("Validating game archive...");
-						Status = LauncherStatus.Verifying;
-						string actual_md5 = BpUtility.CalculateMD5(GameArchiveTempPath);
-						if(actual_md5 == md5)
-						{
-							if(!File.Exists(GameArchivePath))
-							{
-								File.Move(GameArchiveTempPath, GameArchivePath);
-							}
-							else if(File.Exists(GameArchivePath) && size != 0 && new FileInfo(GameArchivePath).Length != size)
-							{
-								DeleteFile(GameArchivePath);
-								File.Move(GameArchiveTempPath, GameArchivePath);
-							}
-							Log("success!", false);
-						}
-						else
-						{
-							Status = LauncherStatus.Error;
-							Log($"Validation failed. Expected MD5: {md5}, got MD5: {actual_md5}.\nThis is most likely caused by a corrupted download. Please check your storage device for errors and use a stable Internet connection.", true, 1);
-							DeleteFile(GameArchiveTempPath);
-							abort = true;
-							Dispatcher.Invoke(() => {new DialogWindow(App.TextStrings["msgbox_verify_error_title"], App.TextStrings["msgbox_verify_error_1_msg"]).ShowDialog();});
-							Status = LauncherStatus.Ready;
-							GameUpdateCheck();
-						}
-						if(abort)
-						{
-							return;
-						}
-						uint skipped_files = 0;
-						using(var archive = new SevenZipExtractor(GameArchivePath))
-						{
-							uint unpacked_count = 0;
-							uint total_count = archive.FilesCount;
-
-							Log("Unpacking game archive...");
-							Status = LauncherStatus.Unpacking;
-							archive.FileExtractionFinished += (sender, args) =>
-							{
-								double progress = (unpacked_count + 1f) / total_count;
-								unpacked_count++;
-								Dispatcher.Invoke(() =>
-								{
-									DownloadProgressText.Text = string.Format(App.TextStrings["progresstext_unpacking_2"], unpacked_count, total_count, $"{progress * 100:0.00}");
-									DownloadProgressBar.Value = progress;
-									TaskbarItemInfo.ProgressValue = progress;
-								});
-							};
-							try
-							{
-								archive.ExtractArchive(GameInstallPath);
-							}
-							catch(IOException)
-							{
-								throw;
-							}
-							catch(Exception ex)
-							{
-								Log($"Failed to unpack file №{unpacked_count + 1}: {ex.Message}", true, 1);
-								skipped_files++;
-								total_count--;
-							}
-						}
-						if(skipped_files > 0)
-						{
-							DeleteFile(GameArchivePath);
-							throw new SevenZipArchiveException("Game archive is corrupted, please download again");
-						}
-						Log("success!", false);
-						DeleteFile(GameArchivePath);
-						Dispatcher.Invoke(() => 
-						{
-							PatchDownload = false;
-							WriteVersionInfo(false, true);
-							Log("Successfully installed the game");
-							FlashMainWindow();
-							GameUpdateCheck();
-						});
-					});
-				}
-				catch(Exception ex)
-				{
-					Status = LauncherStatus.Error;
-					Log($"Failed to install the game:\n{ex}", true, 1);
-					Dispatcher.Invoke(() =>
-					{
-						new DialogWindow(App.TextStrings["msgbox_install_error_title"], App.TextStrings["msgbox_install_error_msg"]).ShowDialog();
-						Status = LauncherStatus.Ready;
-						GameUpdateCheck();
-					});
-				}
-			}
-			catch(Exception ex)
-			{
-				Status = LauncherStatus.Error;
-				Log($"Failed to download the game:\n{ex}", true, 1);
-				new DialogWindow(App.TextStrings["msgbox_game_download_error_title"], App.TextStrings["msgbox_game_download_error_msg"]).ShowDialog();
-				Status = LauncherStatus.Ready;
-				GameUpdateCheck();
-			}
-		}
 
 		private void WriteVersionInfo(bool check_for_local_version = false, bool is_installed = false)
 		{
@@ -751,7 +580,7 @@ namespace BetterHI3Launcher
 
 				if(!PatchDownload)
 				{
-					string verStr = HYPGamePackageData["main"]["major"]["version"].ToString();
+					string verStr = HYPGameSophonData["main"]["major"]["version"].ToString();
 					game_info.Version = verStr;
 				}
 				else
@@ -855,9 +684,17 @@ namespace BetterHI3Launcher
 		{
 			if(DeleteGame)
 			{
-				if(Directory.Exists(GameInstallPath))
+				try
 				{
-					Directory.Delete(GameInstallPath, true);
+					if(Directory.Exists(GameInstallPath))
+					{
+						new DirectoryInfo(GameInstallPath).Attributes &= ~FileAttributes.ReadOnly;
+						Directory.Delete(GameInstallPath, true);
+					}
+				}
+				catch(Exception ex)
+				{
+					Log($"Failed to delete game directory: {ex.Message}", true, 2);
 				}
 			}
 			try{App.LauncherRegKey.DeleteValue(RegistryVersionInfo);}catch{}

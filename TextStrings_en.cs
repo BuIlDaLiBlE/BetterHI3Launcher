@@ -28,7 +28,6 @@ namespace BetterHI3Launcher
 			TextStrings.Add("button_github", "Go to GitHub repository");
 			TextStrings.Add("button_generate", "Generate");
 			TextStrings.Add("label_server", "Server");
-			TextStrings.Add("label_mirror", "Mirror");
 			TextStrings.Add("label_pre_install", "Game Pre-Installation");
 			TextStrings.Add("label_get_now", "Get Now");
 			TextStrings.Add("label_verifying", "Verifying");
@@ -43,7 +42,6 @@ namespace BetterHI3Launcher
 			TextStrings.Add("label_merge_speed", "Merge speed:");
 			TextStrings.Add("introbox_title", "Welcome to Better HI3 Launcher!");
 			TextStrings.Add("introbox_msg", "Seems like this is your first time using the launcher. I'm glad you've decided to give it a try so in case you'd like to give feedback don't hesitate to do so by clicking \"Options\" button and selecting \"Send feedback\".\nIf you already have the game installed just press the \"Download\" button and point to where your game is. The launcher will detect your game version automatically and you won't have to download the game again.");
-			TextStrings.Add("repairbox_msg", "This will check every game file and attempt to repair if any is broken. It can take a while.\nContinue?\nAvailable mirrors: {0}.\nCurrent mirror maintainer is {1}.");
 			TextStrings.Add("fpsinputbox_title", "Enter max FPS limit");
 			TextStrings.Add("fpsinputbox_label_fps_limit", "FPS limit");
 			TextStrings.Add("resolutioninputbox_title", "Enter custom resolution");
@@ -70,6 +68,7 @@ namespace BetterHI3Launcher
 			TextStrings.Add("contextmenu_feedback", "Send feedback");
 			TextStrings.Add("contextmenu_changelog", "Show changelog");
 			TextStrings.Add("contextmenu_custom_background", "Set custom background");
+			TextStrings.Add("contextmenu_animated_background", "Animated background");
 			TextStrings.Add("contextmenu_show_log", "Show log");
 			TextStrings.Add("contextmenu_sounds", "Sounds");
 			TextStrings.Add("contextmenu_language", "Language");
@@ -138,9 +137,6 @@ namespace BetterHI3Launcher
 			TextStrings.Add("msgbox_feature_not_available_msg", "This feature is not available.");
 			TextStrings.Add("msgbox_game_download_error_msg", "An error occurred while downloading game files.\nFor more information take a look at the log.");
 			TextStrings.Add("msgbox_game_download_error_title", "Error downloading game files");
-			TextStrings.Add("msgbox_game_download_mirror_error_msg", "An error occurred while downloading from the mirror.\nFor more information take a look at the log.");
-			TextStrings.Add("msgbox_game_download_mirror_old_msg", "It seems like the game version on HoYoverse servers is newer than the one on the mirror.\nThere is no reason to download an outdated version, ask the mirror maintainer to upload a new version.");
-			TextStrings.Add("msgbox_game_download_paused_msg", "The game is not downloaded entirely yet. Changing server or mirror will reset the download progress.\nContinue?");
 			TextStrings.Add("msgbox_generic_error_msg", "An error occurred.\nFor more information take a look at the log.");
 			TextStrings.Add("msgbox_generic_error_title", "Error");
 			TextStrings.Add("msgbox_install_dir_error_msg", "An error occurred while selecting game installation directory.\nFor more information take a look at the log.");
@@ -158,8 +154,6 @@ namespace BetterHI3Launcher
 			TextStrings.Add("msgbox_install_wrong_drive_type_msg", "Cannot install on selected device.");
 			TextStrings.Add("msgbox_language_msg", "Language is going to be changed to {0} and launcher will be restarted.\nContinue?");
 			TextStrings.Add("msgbox_launcher_download_error_msg", "An error occurred while downloading the launcher.\nFor more information take a look at the log.");
-			TextStrings.Add("msgbox_mirror_error_msg", "There is an error with the mirror. Ask the mirror maintainer to get to the bottom of this.\nMessage: {0}");
-			TextStrings.Add("msgbox_mirror_info_msg", "Use this mirror only if you cannot download the game via official HoYoverse servers.\nPlease note that it is updated manually.\nContinue?");
 			TextStrings.Add("msgbox_move_1_msg", "Select where would you like to move the game.");
 			TextStrings.Add("msgbox_move_2_msg", "The game is going to be moved to:\n{0}\nContinue?");
 			TextStrings.Add("msgbox_move_3_msg", "Cannot move the game inside the current game directory.");
@@ -184,14 +178,7 @@ namespace BetterHI3Launcher
 			TextStrings.Add("msgbox_registry_empty_3_msg", "Try changing video settings in-game first (disabling fullscreen, changing video preset, etc).");
 			TextStrings.Add("msgbox_registry_error_msg", "An error occurred while accessing registry.\nFor more information take a look at the log.");
 			TextStrings.Add("msgbox_registry_error_title", "Registry error");
-			TextStrings.Add("msgbox_repair_1_msg", "The version of the game installed differs from repair information on the server. Due to us having to update this information manually, it may not be available for some time.\nPlease try again later.");
-			TextStrings.Add("msgbox_repair_2_msg", "No files need any repairs.");
-			TextStrings.Add("msgbox_repair_3_msg", "Found {0} corrupted/missing file(s). They need to be repaired by downloading them again.\nBecause technology is awesome, only the required files will be downloaded.\nDownload size: {1}.\nContinue?");
-			TextStrings.Add("msgbox_repair_4_msg", "{0} file(s) successfully repaired.");
-			TextStrings.Add("msgbox_repair_5_msg", "{0} file(s) failed to be repaired.\nFor more information take a look at the log.");
-			TextStrings.Add("msgbox_repair_6_msg", "Going to generate a JSON file containing the list of game files and their hashes, then create a ZIP archive with those files.\nContinue?");
-			TextStrings.Add("msgbox_repair_7_msg", "Continue to create ZIP file? It definitely takes a while.\nCheck the log for the files that are going to be added!");
-			TextStrings.Add("msgbox_repair_8_msg", "Repair data from the server has a different game version.\nAre you sure you want to run the check?");
+			TextStrings.Add("msgbox_repair_msg", "This will check every game file and attempt to repair if any is broken. It can take a while.\nContinue?");
 			TextStrings.Add("msgbox_start_error_msg", "An error occurred while starting the launcher:\n{0}");
 			TextStrings.Add("msgbox_start_error_title", "Startup error");
 			TextStrings.Add("msgbox_translations_download_error_msg", "An error occurred while downloading translations.\nOnly English language will be available.");

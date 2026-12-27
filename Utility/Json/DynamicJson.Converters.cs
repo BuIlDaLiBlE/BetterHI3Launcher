@@ -162,5 +162,11 @@ public partial struct DynamicJson
 	/// Convert the JSON value to a string.
 	/// </summary>
 	public override string? ToString()
-		=> (Node as JsonValue)?.TryGetValue(out string? result) == true ? result : null;
+	{
+		if(Node is not JsonValue jsonValue)
+		{
+			return null;
+		}
+		return jsonValue.TryGetValue(out string? result) ? result : jsonValue.ToJsonString();
+	}
 }
