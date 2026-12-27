@@ -13,6 +13,8 @@
 		WindowStartupLocation="CenterScreen"
 		ContentRendered="Window_ContentRendered"
 		Closing="MainWindow_Closing"
+		StateChanged="MainWindow_StateChanged"
+		IsVisibleChanged="MainWindow_IsVisibleChanged"
 		UseLayoutRounding="True"
 		TextOptions.TextFormattingMode="Display"
 		TextOptions.TextRenderingMode="ClearType"

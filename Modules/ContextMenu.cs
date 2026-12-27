@@ -1053,7 +1053,7 @@ namespace BetterHI3Launcher
 						}
 						BackgroundMedia.Stop();
 						BackgroundMedia.Source = old_source;
-						if(was_visible)
+						if(was_visible && IsBackgroundPlaybackAllowed)
 						{
 							BackgroundMedia.Play();
 						}
@@ -1067,10 +1067,65 @@ namespace BetterHI3Launcher
 			return Tuple.Create(name, format, is_recommended_resolution);
 		}
 
+		private bool IsBackgroundPlaybackAllowed => WindowState != WindowState.Minimized && IsVisible;
+
+		private void PauseBackgroundPlayback()
+		{
+			if(BackgroundMedia.Visibility != Visibility.Visible || BackgroundMedia.Source == null)
+			{
+				return;
+			}
+			try
+			{
+				BackgroundMedia.Pause();
+			}
+			catch{}
+		}
+
+		private void ResumeBackgroundPlayback()
+		{
+			if(BackgroundMedia.Visibility != Visibility.Visible || BackgroundMedia.Source == null)
+			{
+				return;
+			}
+			try
+			{
+				BackgroundMedia.Play();
+			}
+			catch{}
+		}
+
+		private void MainWindow_StateChanged(object sender, EventArgs e)
+		{
+			if(WindowState == WindowState.Minimized)
+			{
+				PauseBackgroundPlayback();
+			}
+			else if(WindowState == WindowState.Normal || WindowState == WindowState.Maximized)
+			{
+				ResumeBackgroundPlayback();
+			}
+		}
+
+		private void MainWindow_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+		{
+			if(IsVisible)
+			{
+				ResumeBackgroundPlayback();
+			}
+			else
+			{
+				PauseBackgroundPlayback();
+			}
+		}
+
 		private void BackgroundMedia_MediaEnded(object sender, RoutedEventArgs e)
 		{
 			BackgroundMedia.Position = TimeSpan.FromMilliseconds(1);
-			BackgroundMedia.Play();
+			if(IsBackgroundPlaybackAllowed)
+			{
+				BackgroundMedia.Play();
+			}
 		}
 
 		private void BackgroundMedia_MediaFailed(object sender, ExceptionRoutedEventArgs e)
@@ -1112,7 +1167,10 @@ namespace BetterHI3Launcher
 			{
 				BackgroundMedia.Source = new Uri(officialBackgroundVideoPath);
 				BackgroundMedia.Visibility = Visibility.Visible;
-				BackgroundMedia.Play();
+				if(IsBackgroundPlaybackAllowed)
+				{
+					BackgroundMedia.Play();
+				}
 			}
 			if(!string.IsNullOrEmpty(officialBackgroundThemePath) && File.Exists(officialBackgroundThemePath))
 			{
@@ -1194,7 +1252,10 @@ namespace BetterHI3Launcher
 					case 3:
 						BackgroundMedia.Visibility = Visibility.Visible;
 						BackgroundMedia.Source = new Uri(path);
-						BackgroundMedia.Play();
+						if(IsBackgroundPlaybackAllowed)
+						{
+							BackgroundMedia.Play();
+						}
 						break;
 					default:
 						if(new_file)
