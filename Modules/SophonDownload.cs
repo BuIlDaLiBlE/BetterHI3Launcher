@@ -536,6 +536,42 @@ namespace BetterHI3Launcher
 			TaskbarItemInfo.ProgressState = TaskbarItemProgressState.Normal;
 		}
 
+		private void CleanupSophonCache(string version)
+		{
+			string cache = CacheDirectory(version);
+			try
+			{
+				if(Directory.Exists(cache))
+				{
+					Directory.Delete(cache, true);
+				}
+			}
+			catch(IOException ex)
+			{
+				Log("Sophon cache cleanup: " + ex.Message, true, 2);
+			}
+			catch(UnauthorizedAccessException ex)
+			{
+				Log("Sophon cache cleanup: " + ex.Message, true, 2);
+			}
+			string cache_root = Path.Combine(GameInstallPath, ".sophon-cache");
+			try
+			{
+				if(Directory.Exists(cache_root) && !Directory.EnumerateFileSystemEntries(cache_root).Any())
+				{
+					Directory.Delete(cache_root);
+				}
+			}
+			catch(IOException ex)
+			{
+				Log("Sophon cache root cleanup: " + ex.Message, true, 2);
+			}
+			catch(UnauthorizedAccessException ex)
+			{
+				Log("Sophon cache root cleanup: " + ex.Message, true, 2);
+			}
+		}
+
 		private async Task DownloadGameFile(bool repair = false)
 		{
 			if(httptask != null && !httptask.IsCompleted) return;
@@ -586,18 +622,7 @@ namespace BetterHI3Launcher
 				if(!File.Exists(Path.Combine(GameInstallPath, GameExeName))) throw new InvalidDataException("Game executable missing after Sophon download");
 				WriteVersionInfo(false, true);
 				if(Status == LauncherStatus.Error) return;
-				try
-				{
-					Directory.Delete(cache, true);
-				}
-				catch(IOException ex)
-				{
-					Log("Sophon cache cleanup: " + ex.Message, true, 2);
-				}
-				catch(UnauthorizedAccessException ex)
-				{
-					Log("Sophon cache cleanup: " + ex.Message, true, 2);
-				}
+				CleanupSophonCache(target);
 				Interlocked.Exchange(ref sophonProgressBytes, 0);
 				DownloadProgressBarStackPanel.Visibility = Visibility.Collapsed;
 				Log("Sophon installation completed");
