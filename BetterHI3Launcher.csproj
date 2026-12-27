@@ -18,7 +18,7 @@
     <ProductName>Better HI3 Launcher</ProductName>
     <Company>Bp</Company>
     <Authors>$(Company)</Authors>
-    <Version>1.6</Version>
+    <Version>1.7</Version>
     <ProductVersion>$(Version)</ProductVersion>
     <Copyright>Copyright (c) $(Company), under The "Unlicense" License</Copyright>
   </PropertyGroup>
