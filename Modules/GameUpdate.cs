@@ -143,7 +143,6 @@ namespace BetterHI3Launcher
 							{
 								if(SophonPreloadAvailable)
 								{
-
 									if(File.Exists(PreloadMarker()))
 									{
 										PreloadButton.Visibility = Visibility.Collapsed;

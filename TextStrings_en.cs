@@ -177,14 +177,7 @@ namespace BetterHI3Launcher
 			TextStrings.Add("msgbox_registry_empty_3_msg", "Try changing video settings in-game first (disabling fullscreen, changing video preset, etc).");
 			TextStrings.Add("msgbox_registry_error_msg", "An error occurred while accessing registry.\nFor more information take a look at the log.");
 			TextStrings.Add("msgbox_registry_error_title", "Registry error");
-			TextStrings.Add("msgbox_repair_1_msg", "The version of the game installed differs from repair information on the server. Due to us having to update this information manually, it may not be available for some time.\nPlease try again later.");
-			TextStrings.Add("msgbox_repair_2_msg", "No files need any repairs.");
-			TextStrings.Add("msgbox_repair_3_msg", "Found {0} corrupted/missing file(s). They need to be repaired by downloading them again.\nBecause technology is awesome, only the required files will be downloaded.\nDownload size: {1}.\nContinue?");
-			TextStrings.Add("msgbox_repair_4_msg", "{0} file(s) successfully repaired.");
-			TextStrings.Add("msgbox_repair_5_msg", "{0} file(s) failed to be repaired.\nFor more information take a look at the log.");
-			TextStrings.Add("msgbox_repair_6_msg", "Going to generate a JSON file containing the list of game files and their hashes, then create a ZIP archive with those files.\nContinue?");
-			TextStrings.Add("msgbox_repair_7_msg", "Continue to create ZIP file? It definitely takes a while.\nCheck the log for the files that are going to be added!");
-			TextStrings.Add("msgbox_repair_8_msg", "Repair data from the server has a different game version.\nAre you sure you want to run the check?");
+			TextStrings.Add("msgbox_repair_msg", "This will check every game file and attempt to repair if any is broken. It can take a while.\nContinue?");
 			TextStrings.Add("msgbox_start_error_msg", "An error occurred while starting the launcher:\n{0}");
 			TextStrings.Add("msgbox_start_error_title", "Startup error");
 			TextStrings.Add("msgbox_translations_download_error_msg", "An error occurred while downloading translations.\nOnly English language will be available.");

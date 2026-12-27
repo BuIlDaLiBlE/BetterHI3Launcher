@@ -6,12 +6,9 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Automation.Peers;
-using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -43,7 +40,7 @@ namespace BetterHI3Launcher
 		public static RoutedCommand AboutCommand = new RoutedCommand();
 
 		public LocalVersionInfo LocalVersionInfo = null;
-		public DynamicJson HYPGameSophonData, OnlineVersionInfo, OnlineRepairInfo;
+		public DynamicJson HYPGameSophonData, OnlineVersionInfo;
 		public DynamicJson GameGraphicSettings, GameScreenSettings;
 		LauncherStatus _status;
 		HI3Server _gameserver;
@@ -301,16 +298,6 @@ namespace BetterHI3Launcher
 					App.UserAgentComment.Add("NOTRANSLATIONS");
 					Log("Translations disabled, only English will be available");
 				}
-				if(args.Contains("ADVANCED"))
-				{
-					App.AdvancedFeatures = true;
-					App.UserAgentComment.Add("ADVANCED");
-					Log("Advanced features enabled");
-				}
-				else
-				{
-					RepairBoxGenerateButton.Visibility = Visibility.Collapsed;
-				}
 
 				string language_log_msg = "Launcher language: {0}";
 				var language_reg = App.LauncherRegKey.GetValue("Language");
@@ -341,10 +328,6 @@ namespace BetterHI3Launcher
 				IntroBoxTitleTextBlock.Text = App.TextStrings["introbox_title"];
 				IntroBoxMessageTextBlock.Text = App.TextStrings["introbox_msg"];
 				IntroBoxOKButton.Content = App.TextStrings["button_ok"];
-				RepairBoxTitleTextBlock.Text = App.TextStrings["contextmenu_repair"];
-				RepairBoxYesButton.Content = App.TextStrings["button_yes"];
-				RepairBoxNoButton.Content = App.TextStrings["button_no"];
-				RepairBoxGenerateButton.Content = App.TextStrings["button_generate"];
 				FPSInputBoxTitleTextBlock.Text = App.TextStrings["fpsinputbox_title"];
 				FPSLimitInputBoxTextBlock.Text = App.TextStrings["fpsinputbox_label_fps_limit"];
 				FPSInputBoxOKButton.Content = App.TextStrings["button_confirm"];
@@ -374,7 +357,6 @@ namespace BetterHI3Launcher
 				LogBox.Visibility = Visibility.Collapsed;
 				LogBoxRichTextBox.Document.PageWidth = LogBox.Width;
 				IntroBox.Visibility = Visibility.Collapsed;
-				RepairBox.Visibility = Visibility.Collapsed;
 				FPSInputBox.Visibility = Visibility.Collapsed;
 				ResolutionInputBox.Visibility = Visibility.Collapsed;
 				ChangelogBox.Visibility = Visibility.Collapsed;
@@ -1183,7 +1165,7 @@ namespace BetterHI3Launcher
 			Status = LauncherStatus.DownloadPaused;
 			DownloadProgressBarStackPanel.Visibility = Visibility.Visible;
 			DownloadETAText.Visibility = Visibility.Collapsed;
-			DownloadSpeedText.Visibility = Visibility.Collapsed;
+			DownloadSpeedText.Visibility = Visibility.Hidden;
 			DownloadPauseButton.Visibility = Visibility.Collapsed;
 			DownloadResumeButton.Visibility = Visibility.Visible;
 			TaskbarItemInfo.ProgressState = TaskbarItemProgressState.Paused;

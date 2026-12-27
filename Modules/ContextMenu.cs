@@ -115,8 +115,11 @@ namespace BetterHI3Launcher
 		private async Task CM_Repair_Click(object sender, RoutedEventArgs e)
 		{
 			if(Status != LauncherStatus.Ready || LegacyBoxActive || PreloadDownload) return;
+
 			if(LocalVersionInfo == null || !File.Exists(GameExePath)) return;
-			if(new DialogWindow(App.TextStrings["button_update"], "Verify and repair installed game files using Sophon?", DialogWindow.DialogType.Question).ShowDialog() != true) return;
+
+			if(new DialogWindow(App.TextStrings["contextmenu_repair"], App.TextStrings["msgbox_repair_msg"], DialogWindow.DialogType.Question).ShowDialog() != true) return;
+
 			await DownloadGameFile();
 		}
 
