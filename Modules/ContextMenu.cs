@@ -118,7 +118,7 @@ namespace BetterHI3Launcher
 
 			if(LocalVersionInfo == null || !File.Exists(GameExePath)) return;
 
-			if(new DialogWindow(App.TextStrings["contextmenu_repair"], App.TextStrings["msgbox_repair_msg"], DialogWindow.DialogType.Question).ShowDialog() != true) return;
+			if(new DialogWindow(App.TextStrings["contextmenu_repair"], App.TextStrings["msgbox_repair_1_msg"], DialogWindow.DialogType.Question).ShowDialog() != true) return;
 
 			await DownloadGameFile(true);
 		}
