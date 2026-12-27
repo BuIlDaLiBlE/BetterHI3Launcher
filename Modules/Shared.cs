@@ -15,7 +15,7 @@ namespace BetterHI3Launcher
 {
 	public enum LauncherStatus
 	{
-		Ready, Error, CheckingUpdates, Downloading, Updating, Verifying, Unpacking, UpdateAvailable, Uninstalling, Working, DownloadPaused, Running, Preloading, PreloadVerifying
+		Ready, Error, CheckingUpdates, Downloading, Updating, Verifying, UpdateAvailable, Uninstalling, Working, DownloadPaused, Running, Preloading, PreloadVerifying
 	}
 	public enum HI3Server
 	{

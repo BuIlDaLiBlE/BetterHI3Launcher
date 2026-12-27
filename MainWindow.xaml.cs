@@ -43,6 +43,7 @@ namespace BetterHI3Launcher
 		public DynamicJson HYPGameSophonData, OnlineVersionInfo;
 		public DynamicJson GameGraphicSettings, GameScreenSettings;
 		bool customBackgroundActive;
+		bool sophonVerifyMode;
 		string officialBackgroundImageUrl, officialBackgroundImagePath, officialBackgroundVideoPath, officialBackgroundThemePath;
 		LauncherStatus _status;
 		HI3Server _gameserver;
@@ -148,19 +149,13 @@ namespace BetterHI3Launcher
 						ProgressBar.IsIndeterminate = false;
 						break;
 					case LauncherStatus.Verifying:
-						ProgressText.Text = App.TextStrings["progresstext_verifying_files"];
+						DownloadPaused = false;
+						ProgressText.Text = string.Empty;
+						LaunchButton.Content = App.TextStrings["button_downloading"];
 						ToggleUI(false);
 						OptionsButton.IsEnabled = true;
 						ToggleProgressBar(true);
-						break;
-					case LauncherStatus.Unpacking:
-						ProgressText.Text = string.Empty;
-						ToggleProgressBar(false);
-						DownloadProgressBarStackPanel.Visibility = Visibility.Visible;
-						DownloadProgressText.Text = App.TextStrings["progresstext_unpacking_1"];
-						DownloadPauseButton.Visibility = Visibility.Collapsed;
-						DownloadETAText.Visibility = Visibility.Collapsed;
-						DownloadSpeedText.Visibility = Visibility.Collapsed;
+						ProgressBar.IsIndeterminate = false;
 						TaskbarItemInfo.ProgressState = TaskbarItemProgressState.Normal;
 						break;
 					case LauncherStatus.UpdateAvailable:
@@ -865,7 +860,7 @@ namespace BetterHI3Launcher
 					if(DownloadPaused)
 					{
 						DownloadPaused = false;
-						await DownloadGameFile();
+						await DownloadGameFile(sophonVerifyMode);
 						return;
 					}
 
@@ -1130,6 +1125,7 @@ namespace BetterHI3Launcher
 					break;
 				}
 				case LauncherStatus.Downloading:
+				case LauncherStatus.Verifying:
 				case LauncherStatus.DownloadPaused:
 					if(new DialogWindow(App.TextStrings["msgbox_abort_title"], App.TextStrings["msgbox_abort_2_msg"], DialogWindow.DialogType.Question).ShowDialog() == true)
 					{
@@ -1173,7 +1169,7 @@ namespace BetterHI3Launcher
 			if(LegacyBoxActive) return;
 			if(DownloadPaused)
 			{
-				await DownloadGameFile();
+				await DownloadGameFile(sophonVerifyMode);
 				return;
 			}
 			token?.Cancel();
@@ -1267,7 +1263,7 @@ namespace BetterHI3Launcher
 				e.Cancel = true;
 				return;
 			}
-			if(Status == LauncherStatus.Downloading || Status == LauncherStatus.DownloadPaused || Status == LauncherStatus.Preloading)
+			if(Status == LauncherStatus.Downloading || Status == LauncherStatus.Verifying || Status == LauncherStatus.DownloadPaused || Status == LauncherStatus.Preloading)
 			{
 				if(new DialogWindow(App.TextStrings["msgbox_abort_title"],
 					$"{App.TextStrings["msgbox_abort_1_msg"]}\n{App.TextStrings["msgbox_abort_4_msg"]}",
@@ -1286,8 +1282,7 @@ namespace BetterHI3Launcher
 					Close();
 				}
 			}
-			else if(Status == LauncherStatus.Verifying || Status == LauncherStatus.Unpacking ||
-				Status == LauncherStatus.Uninstalling || Status == LauncherStatus.Working ||
+			else if(Status == LauncherStatus.Uninstalling || Status == LauncherStatus.Working ||
 				Status == LauncherStatus.PreloadVerifying)
 			{
 				e.Cancel = true;

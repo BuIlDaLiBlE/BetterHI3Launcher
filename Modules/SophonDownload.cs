@@ -258,7 +258,7 @@ namespace BetterHI3Launcher
 				File.Move(temp, destination);
 		}
 
-		private async Task RunSophon(string url, string patchUrl, string targetVersion, string sourceVersion, bool preload, long progressFloor, CancellationToken ct)
+		private async Task RunSophon(string url, string patchUrl, string targetVersion, string sourceVersion, bool preload, long progressFloor, string progressTextKey, CancellationToken ct)
 		{
 			var root = GameInstallPath;
 			var cache = CacheDirectory(targetVersion);
@@ -346,7 +346,7 @@ namespace BetterHI3Launcher
 						else
 						{
 							DownloadProgressBar.Value = fraction;
-							DownloadProgressText.Text = string.Format(App.TextStrings["progresstext_downloaded"], BpUtility.ToBytesCount(done), BpUtility.ToBytesCount(total), $"{fraction * 100:0.00}%");
+							DownloadProgressText.Text = string.Format(App.TextStrings[progressTextKey], BpUtility.ToBytesCount(done), BpUtility.ToBytesCount(total), $"{fraction * 100:0.00}%");
 							DownloadSpeedText.Text = $"{App.TextStrings["label_download_speed"]} {speedText}";
 							DownloadETAText.Text = string.Format(App.TextStrings["progresstext_eta"], eta);
 						}
@@ -510,7 +510,7 @@ namespace BetterHI3Launcher
 			if(preload) File.WriteAllText(Path.Combine(cache, "complete"), sourceVersion ?? "");
 		}
 
-		private void PrepareDownloadProgressUI(bool resume)
+		private void PrepareDownloadProgressUI(bool resume, string progressTextKey)
 		{
 			ProgressText.Text = string.Empty;
 			ProgressText.Visibility = Visibility.Collapsed;
@@ -523,7 +523,7 @@ namespace BetterHI3Launcher
 			if(!resume)
 			{
 				DownloadProgressBar.Value = 0;
-				DownloadProgressText.Text = string.Format(App.TextStrings["progresstext_downloaded"], BpUtility.ToBytesCount(0), BpUtility.ToBytesCount(sophonDecompressedSize), "0.00%");
+				DownloadProgressText.Text = string.Format(App.TextStrings[progressTextKey], BpUtility.ToBytesCount(0), BpUtility.ToBytesCount(sophonDecompressedSize), "0.00%");
 				DownloadETAText.Text = string.Format(App.TextStrings["progresstext_eta"], "--");
 				DownloadSpeedText.Text = $"{App.TextStrings["label_download_speed"]} {App.TextStrings["bytes_per_second"]}";
 				Interlocked.Exchange(ref sophonProgressBytes, 0);
@@ -536,7 +536,7 @@ namespace BetterHI3Launcher
 			TaskbarItemInfo.ProgressState = TaskbarItemProgressState.Normal;
 		}
 
-		private async Task DownloadGameFile()
+		private async Task DownloadGameFile(bool repair = false)
 		{
 			if(httptask != null && !httptask.IsCompleted) return;
 			if(Process.GetProcessesByName("BH3").Length != 0)
@@ -544,13 +544,15 @@ namespace BetterHI3Launcher
 				new DialogWindow(App.TextStrings["msgbox_game_download_error_title"], "Close the game before updating or repairing.").ShowDialog();
 				return;
 			}
+			sophonVerifyMode = repair;
+			string progressTextKey = repair ? "progresstext_verified" : "progresstext_downloaded";
 			bool isResuming = DownloadPaused;
 			bool isInstalled = LocalVersionInfo?.GameInfo?.IsInstalled ?? false;
 			string source = LocalVersionInfo?.GameInfo?.Version.ToString();
 			string target = HYPGameSophonData["main"]["major"]["version"].ToString();
 			string cache = CacheDirectory(target);
 			PatchDownload = false;
-			Status = LauncherStatus.Downloading;
+			Status = repair ? LauncherStatus.Verifying : LauncherStatus.Downloading;
 			token = new CancellationTokenSource();
 			var ct = token.Token;
 			try
@@ -575,10 +577,10 @@ namespace BetterHI3Launcher
 				{
 					WriteVersionInfo(false, false);
 				}
-				PrepareDownloadProgressUI(isResuming);
+				PrepareDownloadProgressUI(isResuming, progressTextKey);
 				LaunchButton.IsEnabled = true;
 				LaunchButton.Content = App.TextStrings["button_cancel"];
-				httptask = Task.Run(() => RunSophon(sophonBuildUrl, sophonPatchUrl, target, source, false, progressFloor, ct), ct);
+				httptask = Task.Run(() => RunSophon(sophonBuildUrl, sophonPatchUrl, target, source, false, progressFloor, progressTextKey, ct), ct);
 				await httptask;
 				ct.ThrowIfCancellationRequested();
 				if(!File.Exists(Path.Combine(GameInstallPath, GameExeName))) throw new InvalidDataException("Game executable missing after Sophon download");
@@ -647,7 +649,7 @@ namespace BetterHI3Launcher
 			PreloadStatusBottomRightText.Text = string.Empty;
 			try
 			{
-				httptask = Task.Run(() => RunSophon(url, patch, target, source, true, 0, ct), ct);
+				httptask = Task.Run(() => RunSophon(url, patch, target, source, true, 0, "progresstext_downloaded", ct), ct);
 				await httptask;
 				PreloadDownload = false;
 				Status = LauncherStatus.Ready;

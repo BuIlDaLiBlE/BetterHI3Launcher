@@ -120,7 +120,7 @@ namespace BetterHI3Launcher
 
 			if(new DialogWindow(App.TextStrings["contextmenu_repair"], App.TextStrings["msgbox_repair_msg"], DialogWindow.DialogType.Question).ShowDialog() != true) return;
 
-			await DownloadGameFile();
+			await DownloadGameFile(true);
 		}
 
 		private async Task CM_Move_Click(object sender, RoutedEventArgs e)
@@ -762,7 +762,7 @@ namespace BetterHI3Launcher
 			{
 				return;
 			}
-			if(Status == LauncherStatus.Downloading || Status == LauncherStatus.Verifying || Status == LauncherStatus.Unpacking || Status == LauncherStatus.Uninstalling || Status == LauncherStatus.Working || Status == LauncherStatus.Preloading || Status == LauncherStatus.PreloadVerifying)
+			if(Status == LauncherStatus.Downloading || Status == LauncherStatus.Verifying || Status == LauncherStatus.Uninstalling || Status == LauncherStatus.Working || Status == LauncherStatus.Preloading || Status == LauncherStatus.PreloadVerifying)
 			{
 				return;
 			}

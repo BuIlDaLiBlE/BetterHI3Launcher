@@ -275,8 +275,8 @@ namespace BetterHI3Launcher
 
 						Dispatcher.Invoke(() =>
 						{
-							ProgressText.Text = string.Format(App.TextStrings["progresstext_verifying_file"], i + 1, cache_files.Count);
 							var progress = (i + 1f) / cache_files.Count;
+							ProgressText.Text = string.Format(App.TextStrings["progresstext_verified"], i + 1, cache_files.Count, $"{progress * 100:0.00}%");
 							ProgressBar.Value = progress;
 							TaskbarItemInfo.ProgressValue = progress;
 						});

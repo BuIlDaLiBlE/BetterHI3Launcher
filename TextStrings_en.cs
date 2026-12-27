@@ -100,11 +100,8 @@ namespace BetterHI3Launcher
 			TextStrings.Add("progresstext_initiating_download", "Initiating download...");
 			TextStrings.Add("progresstext_moving_files", "Moving game files...");
 			TextStrings.Add("progresstext_uninstalling", "Uninstalling the game...");
-			TextStrings.Add("progresstext_unpacking_1", "Unpacking game files...");
-			TextStrings.Add("progresstext_unpacking_2", "Unpacking game file {0}/{1} ({2}%)...");
 			TextStrings.Add("progresstext_updating_launcher", "Updating launcher...");
-			TextStrings.Add("progresstext_verifying_file", "Verifying game file {0}/{1}...");
-			TextStrings.Add("progresstext_verifying_files", "Verifying game files...");
+			TextStrings.Add("progresstext_verified", "Verified {0}/{1} ({2})");
 			TextStrings.Add("progresstext_zipping", "Adding file {0}/{1} to ZIP archive...");
 			TextStrings.Add("msgbox_abort_1_msg", "Are you sure you want to cancel the download and close the launcher?");
 			TextStrings.Add("msgbox_abort_2_msg", "Are you sure you want to cancel the download?");
