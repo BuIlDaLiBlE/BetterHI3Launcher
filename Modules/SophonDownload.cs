@@ -266,14 +266,17 @@ namespace BetterHI3Launcher
 			var staging = Path.Combine(cache, "files");
 			Directory.CreateDirectory(patches);
 			Directory.CreateDirectory(staging);
-			using(var client = new HttpClient(new HttpClientHandler { MaxConnectionsPerServer = 16 }))
+			var httpHandler = new AbortableHttpClientHandler { MaxConnectionsPerServer = 16 };
+			using(var client = new HttpClient(httpHandler))
 			{
 				client.Timeout = TimeSpan.FromMinutes(10);
 				long lastNetworkActivity = DateTime.UtcNow.Ticks;
-				using var cancelRegistration = ct.Register(() => ThreadPool.QueueUserWorkItem(_ =>
+				void AbortNetwork()
 				{
 					try { client.CancelPendingRequests(); } catch {}
-				}));
+					httpHandler.AbortActiveStreams();
+				}
+				using var cancelRegistration = ct.Register(() => ThreadPool.QueueUserWorkItem(_ => AbortNetwork()));
 				using var networkWatchdog = new Timer(_ =>
 				{
 					if(ct.IsCancellationRequested) return;
@@ -281,7 +284,7 @@ namespace BetterHI3Launcher
 					if(DateTime.UtcNow.Ticks - lastActivity >= TimeSpan.TicksPerSecond * 35)
 					{
 						Interlocked.Exchange(ref lastNetworkActivity, DateTime.UtcNow.Ticks);
-						try { client.CancelPendingRequests(); } catch {}
+						AbortNetwork();
 					}
 				}, null, 35000, 5000);
 				var pair = await SophonManifest.CreateSophonChunkManifestInfoPair(client, url, "game", ct);
