@@ -1067,7 +1067,7 @@ namespace BetterHI3Launcher
 			return Tuple.Create(name, format, is_recommended_resolution);
 		}
 
-		private bool IsBackgroundPlaybackAllowed => WindowState != WindowState.Minimized && IsVisible;
+		private bool IsBackgroundPlaybackAllowed => WindowState != WindowState.Minimized && IsVisible && IsActive;
 
 		private void PauseBackgroundPlayback()
 		{
@@ -1084,7 +1084,7 @@ namespace BetterHI3Launcher
 
 		private void ResumeBackgroundPlayback()
 		{
-			if(BackgroundMedia.Visibility != Visibility.Visible || BackgroundMedia.Source == null)
+			if(!IsBackgroundPlaybackAllowed || BackgroundMedia.Visibility != Visibility.Visible || BackgroundMedia.Source == null)
 			{
 				return;
 			}
@@ -1117,6 +1117,16 @@ namespace BetterHI3Launcher
 			{
 				PauseBackgroundPlayback();
 			}
+		}
+
+		private void MainWindow_Activated(object sender, EventArgs e)
+		{
+			ResumeBackgroundPlayback();
+		}
+
+		private void MainWindow_Deactivated(object sender, EventArgs e)
+		{
+			PauseBackgroundPlayback();
 		}
 
 		private void BackgroundMedia_MediaEnded(object sender, RoutedEventArgs e)
