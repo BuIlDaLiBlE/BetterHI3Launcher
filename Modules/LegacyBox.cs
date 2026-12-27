@@ -209,8 +209,12 @@ namespace BetterHI3Launcher
 			{
 				try
 				{
-					App.SeenAnnouncements.Add(firstAnnouncement["id"]);
-					BpUtility.WriteToRegistry("SeenAnnouncements", string.Join(",", App.SeenAnnouncements), RegistryValueKind.String);
+					string announcement_id = firstAnnouncement["id"].ToString();
+					if(!string.IsNullOrEmpty(announcement_id) && !App.SeenAnnouncements.Contains(announcement_id))
+					{
+						App.SeenAnnouncements.Add(announcement_id);
+						BpUtility.WriteToRegistry("SeenAnnouncements", string.Join(",", App.SeenAnnouncements), RegistryValueKind.String);
+					}
 				}
 				catch(Exception ex)
 				{
