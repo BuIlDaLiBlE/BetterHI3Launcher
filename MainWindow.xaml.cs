@@ -620,7 +620,7 @@ namespace BetterHI3Launcher
 				{
 					if(App.LauncherRegKey.GetValueKind("SeenAnnouncements") == RegistryValueKind.String)
 					{
-						App.SeenAnnouncements = seen_announcements_reg.ToString().Split(',').ToList();
+						App.SeenAnnouncements = seen_announcements_reg.ToString().Split(',').Where(s => !string.IsNullOrEmpty(s)).ToList();
 					}
 				}
 
