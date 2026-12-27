@@ -205,15 +205,25 @@ namespace BetterHI3Launcher
 			}
 		}
 
-		private static bool SophonFileMatches(string path, SophonAsset asset) =>
-			SophonFileMatches(path, asset.AssetSize, asset.AssetHash);
+		private static bool SophonFileMatches(string path, SophonAsset asset, CancellationToken ct = default) =>
+			SophonFileMatches(path, asset.AssetSize, asset.AssetHash, ct);
 
-		private static bool SophonFileMatches(string path, long size, string hash)
+		private static bool SophonFileMatches(string path, long size, string hash, CancellationToken ct = default)
 		{
 			if(!File.Exists(path) || new FileInfo(path).Length != size || string.IsNullOrEmpty(hash)) return false;
 			using(var stream = File.OpenRead(path))
 			using(var md5 = MD5.Create())
-				return string.Equals(BitConverter.ToString(md5.ComputeHash(stream)).Replace("-", ""), hash, StringComparison.OrdinalIgnoreCase);
+			{
+				byte[] buffer = new byte[64 * 1024];
+				int read;
+				while((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+				{
+					ct.ThrowIfCancellationRequested();
+					md5.TransformBlock(buffer, 0, read, buffer, 0);
+				}
+				md5.TransformFinalBlock(buffer, 0, 0);
+				return string.Equals(BitConverter.ToString(md5.Hash).Replace("-", ""), hash, StringComparison.OrdinalIgnoreCase);
+			}
 		}
 
 		private static string SafeAssetPath(string root, string name)
@@ -228,15 +238,15 @@ namespace BetterHI3Launcher
 
 		private static async Task FetchAsset(HttpClient client, SophonAsset asset, string destination, CancellationToken ct, Action<long, long> transfer)
 		{
-			if(SophonFileMatches(destination, asset)) return;
+			if(SophonFileMatches(destination, asset, ct)) return;
 			Directory.CreateDirectory(Path.GetDirectoryName(destination));
 			string temp = destination + ".sophon-part";
-			if(!SophonFileMatches(temp, asset))
+			if(!SophonFileMatches(temp, asset, ct))
 			{
 				using(var stream = new FileStream(temp, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite))
 					await asset.WriteToStreamAsync(client, stream, downloadInfoDelegate: (read, written) => transfer(read, written), token: ct);
 			}
-			if(!SophonFileMatches(temp, asset))
+			if(!SophonFileMatches(temp, asset, ct))
 			{
 				try { File.Delete(temp); } catch {}
 				throw new InvalidDataException("Sophon checksum mismatch: " + asset.AssetName);
@@ -259,6 +269,21 @@ namespace BetterHI3Launcher
 			using(var client = new HttpClient(new HttpClientHandler { MaxConnectionsPerServer = 16 }))
 			{
 				client.Timeout = TimeSpan.FromMinutes(10);
+				long lastNetworkActivity = DateTime.UtcNow.Ticks;
+				using var cancelRegistration = ct.Register(() => ThreadPool.QueueUserWorkItem(_ =>
+				{
+					try { client.CancelPendingRequests(); } catch {}
+				}));
+				using var networkWatchdog = new Timer(_ =>
+				{
+					if(ct.IsCancellationRequested) return;
+					long lastActivity = Interlocked.Read(ref lastNetworkActivity);
+					if(DateTime.UtcNow.Ticks - lastActivity >= TimeSpan.TicksPerSecond * 35)
+					{
+						Interlocked.Exchange(ref lastNetworkActivity, DateTime.UtcNow.Ticks);
+						try { client.CancelPendingRequests(); } catch {}
+					}
+				}, null, 35000, 5000);
 				var pair = await SophonManifest.CreateSophonChunkManifestInfoPair(client, url, "game", ct);
 				if(!pair.IsFound || pair.OtherSophonBuildData == null) throw new InvalidDataException(pair.ReturnMessage);
 				var fields = pair.OtherSophonBuildData.ManifestIdentityList;
@@ -269,6 +294,11 @@ namespace BetterHI3Launcher
 				var watch = Stopwatch.StartNew();
 				long last = -250;
 				long lastProgressSave = 0;
+				object speedLock = new object();
+				long lastSampleTime = watch.ElapsedMilliseconds;
+				long lastSampleBytes = 0;
+				long currentSpeed = 0;
+				double smoothedSpeed = 0;
 
 				Action<bool> report = force =>
 				{
@@ -293,7 +323,7 @@ namespace BetterHI3Launcher
 							catch{}
 						}
 					}
-					long speed = (long)(Math.Max(0, Interlocked.Read(ref transferred)) / Math.Max(0.001, watch.Elapsed.TotalSeconds));
+					long speed = Math.Max(0, Interlocked.Read(ref currentSpeed));
 					Dispatcher.BeginInvoke(new Action(() =>
 					{
 						if(ct.IsCancellationRequested) return;
@@ -321,16 +351,42 @@ namespace BetterHI3Launcher
 				};
 				Action<long> transfer = n =>
 				{
+					Interlocked.Exchange(ref lastNetworkActivity, DateTime.UtcNow.Ticks);
 					Interlocked.Add(ref active, n);
 					Interlocked.Add(ref transferred, n);
 					report(false);
 				};
 				Action<long, long> assetTransfer = (progress, network) =>
 				{
+					Interlocked.Exchange(ref lastNetworkActivity, DateTime.UtcNow.Ticks);
 					Interlocked.Add(ref active, progress);
 					Interlocked.Add(ref transferred, network);
 					report(false);
 				};
+				using var progressTimer = new Timer(_ =>
+				{
+					try
+					{
+						long now = watch.ElapsedMilliseconds;
+						long bytes = Math.Max(0, Interlocked.Read(ref transferred));
+						lock(speedLock)
+						{
+							long dt = now - lastSampleTime;
+							if(dt >= 100)
+							{
+								double instant = Math.Max(0, bytes - lastSampleBytes) * 1000.0 / dt;
+								smoothedSpeed = smoothedSpeed <= 0 ? instant : (smoothedSpeed * 0.75 + instant * 0.25);
+								if(instant <= 0 && smoothedSpeed < 1024)
+									smoothedSpeed = 0;
+								lastSampleTime = now;
+								lastSampleBytes = bytes;
+								Interlocked.Exchange(ref currentSpeed, (long)Math.Max(0, smoothedSpeed));
+							}
+						}
+						report(true);
+					}
+					catch{}
+				}, null, 250, 250);
 
 				report(true);
 				foreach(var field in fields)
@@ -375,10 +431,10 @@ namespace BetterHI3Launcher
 						string staged = SafeAssetPath(staging, asset.AssetName);
 						Interlocked.Exchange(ref currentAssetSize, asset.AssetSize);
 						Interlocked.Exchange(ref active, 0);
-						if(!SophonFileMatches(path, asset))
+						if(!SophonFileMatches(path, asset, ct))
 						{
 							bool patched = false;
-							if(!SophonFileMatches(staged, asset) && delta.TryGetValue(asset.AssetName, out var item))
+							if(!SophonFileMatches(staged, asset, ct) && delta.TryGetValue(asset.AssetName, out var item))
 							{
 								try
 								{
@@ -387,14 +443,14 @@ namespace BetterHI3Launcher
 									// Preloading downloads only patch data. Applying is deferred until release.
 									bool sourceValid = item.PatchMethod != SophonPatchMethod.Patch ||
 										(!string.IsNullOrEmpty(item.OriginalFilePath) &&
-											SophonFileMatches(SafeAssetPath(root, item.OriginalFilePath), item.OriginalFileSize, item.OriginalFileHash));
+											SophonFileMatches(SafeAssetPath(root, item.OriginalFilePath), item.OriginalFileSize, item.OriginalFileHash, ct));
 									if(sourceValid && await item.DownloadPatchAsync(client, root, patches, true, transfer, null, ct))
 									{
 										if(preload) patched = true;
 										else
 										{
 											await item.ApplyPatchUpdateAsync(client, root, patches, false, transfer, null, null, ct);
-											patched = SophonFileMatches(path, asset);
+											patched = SophonFileMatches(path, asset, ct);
 										}
 									}
 								}
@@ -414,7 +470,7 @@ namespace BetterHI3Launcher
 										File.Replace(staged, path, null);
 									else
 										File.Move(staged, path);
-									if(!SophonFileMatches(path, asset)) throw new InvalidDataException("Invalid installed file: " + asset.AssetName);
+									if(!SophonFileMatches(path, asset, ct)) throw new InvalidDataException("Invalid installed file: " + asset.AssetName);
 								}
 							}
 						}
@@ -437,7 +493,7 @@ namespace BetterHI3Launcher
 								ct.ThrowIfCancellationRequested();
 								if(currentNames.Contains(item.OriginalFilePath.Replace('/', '\\'))) continue;
 								string obsolete = SafeAssetPath(root, item.OriginalFilePath);
-								if(SophonFileMatches(obsolete, item.OriginalFileSize, item.OriginalFileHash)) File.Delete(obsolete);
+								if(SophonFileMatches(obsolete, item.OriginalFileSize, item.OriginalFileHash, ct)) File.Delete(obsolete);
 							}
 						}
 						catch(Exception ex) when (!(ex is OperationCanceledException) && !ct.IsCancellationRequested)
@@ -547,8 +603,11 @@ namespace BetterHI3Launcher
 			{
 				try
 				{
-					Directory.CreateDirectory(cache);
-					File.WriteAllText(Path.Combine(cache, "progress"), Interlocked.Read(ref sophonProgressBytes).ToString());
+					if(Directory.Exists(GameInstallPath))
+					{
+						Directory.CreateDirectory(cache);
+						File.WriteAllText(Path.Combine(cache, "progress"), Interlocked.Read(ref sophonProgressBytes).ToString());
+					}
 				}
 				catch{}
 			}

@@ -1123,7 +1123,7 @@ namespace BetterHI3Launcher
 						DownloadPaused = false;
 						if(!wasInstalled)
 						{
-							ResetVersionInfo();
+							ResetVersionInfo(true);
 						}
 						Status = LauncherStatus.Ready;
 						GameUpdateCheck();

@@ -759,7 +759,12 @@ namespace BetterHI3Launcher
 				{
 					return;
 				}
-				DeleteFile(GameArchiveTempPath);
+				bool wasInstalled = LocalVersionInfo?.GameInfo?.IsInstalled ?? false;
+				DownloadPaused = false;
+				if(!wasInstalled)
+				{
+					ResetVersionInfo(true);
+				}
 			}
 
 			try

@@ -624,9 +624,17 @@ namespace BetterHI3Launcher
 		{
 			if(DeleteGame)
 			{
-				if(Directory.Exists(GameInstallPath))
+				try
 				{
-					Directory.Delete(GameInstallPath, true);
+					if(Directory.Exists(GameInstallPath))
+					{
+						new DirectoryInfo(GameInstallPath).Attributes &= ~FileAttributes.ReadOnly;
+						Directory.Delete(GameInstallPath, true);
+					}
+				}
+				catch(Exception ex)
+				{
+					Log($"Failed to delete game directory: {ex.Message}", true, 2);
 				}
 			}
 			try{App.LauncherRegKey.DeleteValue(RegistryVersionInfo);}catch{}
