@@ -313,8 +313,9 @@ namespace BetterHI3Launcher
 						break;
 				}
 				Directory.CreateDirectory(App.LauncherBackgroundsPath);
-				string background_image_url;
-				string background_image_md5;
+				string background_image_url = null;
+				string background_video_url = null;
+				string background_theme_url = null;
 				using(HttpResponseMessage web_response = BpUtility.CreateWebRequest(url, HttpMethod.Get, 30000))
 				{
 					using(Stream data = web_response.Content.ReadAsStreamAsync().Result)
@@ -324,42 +325,32 @@ namespace BetterHI3Launcher
 						{
 							if(json["data"] != default && json["data"]["game_info_list"] != default && json["data"]["game_info_list"].Node?.AsArray().Count > 0)
 							{
-								background_image_url = json["data"]["game_info_list"][0]["backgrounds"][0]["background"]["url"];
+								DynamicJson backgrounds = json["data"]["game_info_list"][0]["backgrounds"];
+								if(backgrounds.Node?.AsArray().Count > 0)
+								{
+									DynamicJson background_info = backgrounds[0];
+									background_image_url = background_info["background"].IsObject ? (string)background_info["background"]["url"] : null;
+									background_video_url = background_info["video"].IsObject ? (string)background_info["video"]["url"] : null;
+									background_theme_url = background_info["theme"].IsObject ? (string)background_info["theme"]["url"] : null;
+								}
+								else
+								{
+									Log("Background image info is missing!", true, 2);
+									return;
+								}
 							}
 							else
 							{
 								Log("Background image info is missing!", true, 2);
-								BackgroundImageDownloading = false;
 								return;
 							}
 						}
 						else
 						{
 							Log($"Failed to fetch background image info: {json["message"]}", true, 2);
-							BackgroundImageDownloading = false;
 							return;
 						}
 					}
-				}
-				string background_image_name = BpUtility.GetFileNameFromUrl(background_image_url);
-				string background_image_path = Path.Combine(App.LauncherBackgroundsPath, background_image_name);
-				background_image_md5 = background_image_name.Split('_')[0].ToUpper();
-				bool Validate()
-				{
-					if(File.Exists(background_image_path))
-					{
-						string actual_md5 = BpUtility.CalculateMD5(background_image_path);
-						if(actual_md5 != background_image_md5)
-						{
-							Log($"Background image validation failed. Expected MD5: {background_image_md5}, got MD5: {actual_md5}", true, 2);
-						}
-						else
-						{
-							Dispatcher.Invoke(() => {Resources["BackgroundImage"] = new BitmapImage(new Uri(background_image_path));});
-							return true;
-						}
-					}
-					return false;
 				}
 				try
 				{
@@ -368,45 +359,89 @@ namespace BetterHI3Launcher
 						File.Move(file, Path.Combine(App.LauncherBackgroundsPath, Path.GetFileName(file)));
 					}
 				}catch{}
-				if(!Validate())
+				string background_image_path = DownloadBackgroundFile(background_image_url, "background image");
+				string background_video_path = DownloadBackgroundFile(background_video_url, "background video");
+				string background_theme_path = DownloadBackgroundFile(background_theme_url, "background theme");
+				Dispatcher.BeginInvoke(new Action(() =>
 				{
-					DeleteFile(background_image_path, true);
-					int attempts = 3;
-					for(int i = 0; i < attempts; i++)
+					if(!string.IsNullOrEmpty(background_image_path) && File.Exists(background_image_path))
 					{
-						if(!File.Exists(background_image_path))
-						{
-							Log("Downloading background image...");
-							Directory.CreateDirectory(App.LauncherDataPath);
-							var web_client = new BpWebClient();
-							web_client.DownloadFile(background_image_url, background_image_path);
-							Log("success!", false);
-						}
-						if(Validate())
-						{
-							break;
-						}
-						else
-						{
-							if(i == attempts - 1)
-							{
-								Log("Giving up...");
-								throw new CryptographicException("Verification failed");
-							}
-							else
-							{
-								DeleteFile(background_image_path, true);
-								Log("Attempting to download again...");
-							}
-						}
+						Resources["BackgroundImage"] = new BitmapImage(new Uri(background_image_path));
+						officialBackgroundImagePath = background_image_path;
 					}
-				}
+					officialBackgroundVideoPath = !string.IsNullOrEmpty(background_video_path) && File.Exists(background_video_path) ? background_video_path : null;
+					officialBackgroundThemePath = !string.IsNullOrEmpty(background_theme_path) && File.Exists(background_theme_path) ? background_theme_path : null;
+					if(officialBackgroundThemePath != null)
+					{
+						Resources["BackgroundThemeImage"] = new BitmapImage(new Uri(officialBackgroundThemePath));
+					}
+					ApplyOfficialBackground();
+				}));
 			}
 			catch(Exception ex)
 			{
 				Log($"Failed to download background image: {ex.Message}", true, 2);
 			}
-			BackgroundImageDownloading = false;
+			finally
+			{
+				BackgroundImageDownloading = false;
+			}
+		}
+
+		private string DownloadBackgroundFile(string url, string description)
+		{
+			if(string.IsNullOrEmpty(url))
+			{
+				return null;
+			}
+			string name = BpUtility.GetFileNameFromUrl(url);
+			string path = Path.Combine(App.LauncherBackgroundsPath, name);
+			string expected_md5 = name.Split('_')[0].ToUpper();
+			bool Validate()
+			{
+				if(File.Exists(path))
+				{
+					string actual_md5 = BpUtility.CalculateMD5(path);
+					if(actual_md5 != expected_md5)
+					{
+						Log($"Background {description} validation failed. Expected MD5: {expected_md5}, got MD5: {actual_md5}", true, 2);
+					}
+					else
+					{
+						return true;
+					}
+				}
+				return false;
+			}
+			if(Validate())
+			{
+				return path;
+			}
+			DeleteFile(path, true);
+			int attempts = 3;
+			for(int i = 0; i < attempts; i++)
+			{
+				if(!File.Exists(path))
+				{
+					Log($"Downloading {description}...");
+					Directory.CreateDirectory(App.LauncherDataPath);
+					var web_client = new BpWebClient();
+					web_client.DownloadFile(url, path);
+					Log("success!", false);
+				}
+				if(Validate())
+				{
+					return path;
+				}
+				if(i == attempts - 1)
+				{
+					Log($"Giving up downloading {description}...", true, 2);
+					return null;
+				}
+				DeleteFile(path, true);
+				Log("Attempting to download again...");
+			}
+			return null;
 		}
 
 		private string CheckForExistingGameDirectory(string path)

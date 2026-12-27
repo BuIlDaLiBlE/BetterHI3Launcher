@@ -38,6 +38,7 @@
 		<FontFamily x:Key="Font">/BetterHI3Launcher;component/Assets/Fonts/#FZLanTingHei-B-GBK</FontFamily>
 		<FontFamily x:Key="FontStatic">/BetterHI3Launcher;component/Assets/Fonts/#FZLanTingHei-B-GBK</FontFamily>
 		<BitmapImage x:Key="BackgroundImage" UriSource=""/>
+		<BitmapImage x:Key="BackgroundThemeImage" UriSource=""/>
 		<BitmapImage x:Key="PreloadCircle" UriSource="/Assets/Images/Button_Preload_Circle.png"/>
 		<BitmapImage x:Key="PreloadCheckmark" UriSource="/Assets/Images/Button_Preload_Checkmark.png"/>
 		<ImageBrush x:Key="BackgroundShadow" ImageSource="/Assets/Images/BackgroundShadow.png"/>
@@ -548,7 +549,8 @@
 	<Grid>
 		<Grid Name="Grid" Width="1280" Height="730">
 			<Image Name="BackgroundImage" Stretch="Fill" Source="{DynamicResource BackgroundImage}"/>
-			<MediaElement Name="BackgroundMedia" IsMuted="True" Stretch="Fill" Focusable="False" ScrubbingEnabled="True" Visibility="Collapsed"/>
+			<MediaElement Name="BackgroundMedia" IsMuted="True" Stretch="Fill" Focusable="False" ScrubbingEnabled="True" LoadedBehavior="Manual" UnloadedBehavior="Manual" Visibility="Collapsed" MediaEnded="BackgroundMedia_MediaEnded" MediaFailed="BackgroundMedia_MediaFailed"/>
+			<Image Name="BackgroundThemeImage" Stretch="Fill" IsHitTestVisible="False" Source="{DynamicResource BackgroundThemeImage}" Visibility="Collapsed"/>
 			<Grid Name="TitleBar" VerticalAlignment="Top">
 				<Rectangle Height="32" Fill="#D8141414"/>
 				<StackPanel Orientation="Horizontal">

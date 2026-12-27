@@ -626,16 +626,14 @@ namespace BetterHI3Launcher
 				if((bool)dialog.CustomBackgroundDeleteRadioButton.IsChecked)
 				{
 					Log("Deleting custom background...");
-					BackgroundImage.Source = (BitmapImage)Resources["BackgroundImage"];
-					BackgroundImage.Visibility = Visibility.Visible;
-					BackgroundMedia.Visibility = Visibility.Collapsed;
-					BackgroundMedia.Source = null;
+					customBackgroundActive = false;
 					string custom_background_path = Path.Combine(App.LauncherBackgroundsPath, App.LauncherRegKey.GetValue("CustomBackgroundName").ToString());
 					BpUtility.DeleteFromRegistry("CustomBackgroundName");
 					if(DeleteFile(custom_background_path))
 					{
 						Log("success!", false);
 					}
+					ApplyOfficialBackground();
 					return;
 				}
 			}
@@ -693,6 +691,23 @@ namespace BetterHI3Launcher
 			var item = sender as MenuItem;
 			item.IsChecked = !item.IsChecked;
 			ToggleLog(item.IsChecked);
+		}
+
+		private void CM_AnimatedBackground_Click(object sender, RoutedEventArgs e)
+		{
+			var item = sender as MenuItem;
+			item.IsChecked = !item.IsChecked;
+			App.AnimatedBackground = item.IsChecked;
+			Log(item.IsChecked ? "Enabled animated background" : "Disabled animated background");
+			try
+			{
+				BpUtility.WriteToRegistry("AnimatedBackground", item.IsChecked ? 1 : 0, RegistryValueKind.DWord);
+			}
+			catch(Exception ex)
+			{
+				Log($"Failed to write value with key AnimatedBackground to registry:\n{ex}", true, 1);
+			}
+			ApplyOfficialBackground();
 		}
 
 		private void CM_Sounds_Click(object sender, RoutedEventArgs e)
@@ -876,6 +891,7 @@ namespace BetterHI3Launcher
 					   item.Header.ToString() == App.TextStrings["contextmenu_changelog"] ||
 					   item.Header.ToString() == App.TextStrings["contextmenu_language"] ||
 					   item.Header.ToString() == App.TextStrings["contextmenu_custom_background"] ||
+					   item.Header.ToString() == App.TextStrings["contextmenu_animated_background"] ||
 					   item.Header.ToString() == App.TextStrings["contextmenu_show_log"] ||
 					   item.Header.ToString() == App.TextStrings["contextmenu_sounds"] ||
 					   item.Header.ToString() == App.TextStrings["contextmenu_about"])
@@ -992,7 +1008,10 @@ namespace BetterHI3Launcher
 					{
 						int timeout = 3000;
 						var old_source = BackgroundMedia.Source;
+						bool was_visible = BackgroundMedia.Visibility == Visibility.Visible && old_source != null;
+						BackgroundMedia.Stop();
 						BackgroundMedia.Source = new Uri(path);
+						BackgroundMedia.Play();
 						while(timeout > 0)
 						{
 							if(BackgroundMedia.NaturalDuration.HasTimeSpan && BackgroundMedia.NaturalDuration.TimeSpan.TotalMilliseconds > 0)
@@ -1010,7 +1029,12 @@ namespace BetterHI3Launcher
 							timeout -= 100;
 							Thread.Sleep(100);
 						}
+						BackgroundMedia.Stop();
 						BackgroundMedia.Source = old_source;
+						if(was_visible)
+						{
+							BackgroundMedia.Play();
+						}
 					}catch{}
 				}
 			}
@@ -1019,6 +1043,60 @@ namespace BetterHI3Launcher
 				format = -1;
 			}
 			return Tuple.Create(name, format, is_recommended_resolution);
+		}
+
+		private void BackgroundMedia_MediaEnded(object sender, RoutedEventArgs e)
+		{
+			BackgroundMedia.Position = TimeSpan.FromMilliseconds(1);
+			BackgroundMedia.Play();
+		}
+
+		private void BackgroundMedia_MediaFailed(object sender, ExceptionRoutedEventArgs e)
+		{
+			Log($"Failed to play background video: {e.ErrorException.Message}", true, 2);
+			BackgroundMedia.Stop();
+			BackgroundMedia.Source = null;
+			BackgroundMedia.Visibility = Visibility.Collapsed;
+			if(!customBackgroundActive && !string.IsNullOrEmpty(officialBackgroundImagePath) && File.Exists(officialBackgroundImagePath))
+			{
+				BackgroundImage.Source = (BitmapImage)Resources["BackgroundImage"];
+				BackgroundImage.Visibility = Visibility.Visible;
+			}
+		}
+
+		private void ApplyOfficialBackground()
+		{
+			if(customBackgroundActive)
+			{
+				BackgroundThemeImage.Visibility = Visibility.Collapsed;
+				return;
+			}
+			bool use_video = App.AnimatedBackground && !string.IsNullOrEmpty(officialBackgroundVideoPath) && File.Exists(officialBackgroundVideoPath);
+			BackgroundMedia.Stop();
+			BackgroundMedia.Source = null;
+			BackgroundMedia.Visibility = Visibility.Collapsed;
+			BackgroundImage.Visibility = Visibility.Collapsed;
+			if(use_video)
+			{
+				BackgroundMedia.Source = new Uri(officialBackgroundVideoPath);
+				BackgroundMedia.Visibility = Visibility.Visible;
+				BackgroundMedia.Play();
+			}
+			else if(!string.IsNullOrEmpty(officialBackgroundImagePath) && File.Exists(officialBackgroundImagePath))
+			{
+				XamlAnimatedGif.AnimationBehavior.SetSourceUri(BackgroundImage, null);
+				BackgroundImage.Source = (BitmapImage)Resources["BackgroundImage"];
+				BackgroundImage.Visibility = Visibility.Visible;
+			}
+			if(!string.IsNullOrEmpty(officialBackgroundThemePath) && File.Exists(officialBackgroundThemePath))
+			{
+				BackgroundThemeImage.Source = (BitmapImage)Resources["BackgroundThemeImage"];
+				BackgroundThemeImage.Visibility = Visibility.Visible;
+			}
+			else
+			{
+				BackgroundThemeImage.Visibility = Visibility.Collapsed;
+			}
 		}
 
 		private void SetCustomBackgroundFile(string path, bool new_file = false)
@@ -1031,6 +1109,8 @@ namespace BetterHI3Launcher
 				bool is_recommended_resolution = file_info.Item3;
 				if(format > 0)
 				{
+					customBackgroundActive = true;
+					BackgroundThemeImage.Visibility = Visibility.Collapsed;
 					if(new_file)
 					{
 						if(!is_recommended_resolution)
@@ -1052,6 +1132,8 @@ namespace BetterHI3Launcher
 					}
 					BackgroundImage.Visibility = Visibility.Collapsed;
 					BackgroundImage.Source = (BitmapImage)Resources["BackgroundImage"];
+					XamlAnimatedGif.AnimationBehavior.SetSourceUri(BackgroundImage, null);
+					BackgroundMedia.Stop();
 					BackgroundMedia.Visibility = Visibility.Collapsed;
 					BackgroundMedia.Source = null;
 				}
@@ -1086,10 +1168,7 @@ namespace BetterHI3Launcher
 					case 3:
 						BackgroundMedia.Visibility = Visibility.Visible;
 						BackgroundMedia.Source = new Uri(path);
-						BackgroundMedia.MediaEnded += (object sender, RoutedEventArgs e) =>
-						{
-							BackgroundMedia.Position = TimeSpan.FromMilliseconds(1);
-						};
+						BackgroundMedia.Play();
 						break;
 					default:
 						if(new_file)

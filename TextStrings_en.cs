@@ -68,6 +68,7 @@ namespace BetterHI3Launcher
 			TextStrings.Add("contextmenu_feedback", "Send feedback");
 			TextStrings.Add("contextmenu_changelog", "Show changelog");
 			TextStrings.Add("contextmenu_custom_background", "Set custom background");
+			TextStrings.Add("contextmenu_animated_background", "Animated background");
 			TextStrings.Add("contextmenu_show_log", "Show log");
 			TextStrings.Add("contextmenu_sounds", "Sounds");
 			TextStrings.Add("contextmenu_language", "Language");
