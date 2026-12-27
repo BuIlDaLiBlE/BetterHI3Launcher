@@ -1302,6 +1302,17 @@ namespace BetterHI3Launcher
 			}
 		}
 
+		private void AnimatedBackgroundCommand_Executed(object sender, ExecutedRoutedEventArgs e)
+		{
+			var item = BpUtility.GetMenuItem(OptionsContextMenu.Items, App.TextStrings["contextmenu_animated_background"]);
+			if(item.IsEnabled)
+			{
+				var peer = new MenuItemAutomationPeer(item);
+				var inv_prov = peer.GetPattern(PatternInterface.Invoke) as IInvokeProvider;
+				inv_prov.Invoke();
+			}
+		}
+
 		private void ToggleLogCommand_Executed(object sender, ExecutedRoutedEventArgs e)
 		{
 			var item = BpUtility.GetMenuItem(OptionsContextMenu.Items, App.TextStrings["contextmenu_show_log"]);
@@ -1317,17 +1328,6 @@ namespace BetterHI3Launcher
 		{
 			var item = BpUtility.GetMenuItem(OptionsContextMenu.Items, App.TextStrings["contextmenu_sounds"]);
 			if(item.IsEnabled)
-			{
-				var peer = new MenuItemAutomationPeer(item);
-				var inv_prov = peer.GetPattern(PatternInterface.Invoke) as IInvokeProvider;
-				inv_prov.Invoke();
-			}
-		}
-
-		private void AboutCommand_Executed(object sender, ExecutedRoutedEventArgs e)
-		{
-			var item = BpUtility.GetMenuItem(OptionsContextMenu.Items, App.TextStrings["contextmenu_about"]);
-			if(item.IsEnabled && !LegacyBoxActive)
 			{
 				var peer = new MenuItemAutomationPeer(item);
 				var inv_prov = peer.GetPattern(PatternInterface.Invoke) as IInvokeProvider;

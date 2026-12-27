@@ -35,9 +35,9 @@ namespace BetterHI3Launcher
 		public static RoutedCommand FeedbackCommand = new RoutedCommand();
 		public static RoutedCommand ChangelogCommand = new RoutedCommand();
 		public static RoutedCommand CustomBackgroundCommand = new RoutedCommand();
+		public static RoutedCommand AnimatedBackgroundCommand = new RoutedCommand();
 		public static RoutedCommand ToggleLogCommand = new RoutedCommand();
 		public static RoutedCommand ToggleSoundsCommand = new RoutedCommand();
-		public static RoutedCommand AboutCommand = new RoutedCommand();
 
 		public LocalVersionInfo LocalVersionInfo = null;
 		public DynamicJson HYPGameSophonData, OnlineVersionInfo;
@@ -479,7 +479,7 @@ namespace BetterHI3Launcher
 				var CM_Custom_Background = new MenuItem{Header = App.TextStrings["contextmenu_custom_background"], InputGestureText = "Ctrl+B"};
 				CM_Custom_Background.Click += (sender, e) => CM_CustomBackground_Click(sender, e);
 				OptionsContextMenu.Items.Add(CM_Custom_Background);
-				var CM_Animated_Background = new MenuItem{Header = App.TextStrings["contextmenu_animated_background"], IsChecked = App.AnimatedBackground};
+				var CM_Animated_Background = new MenuItem{Header = App.TextStrings["contextmenu_animated_background"], InputGestureText = "Ctrl+A", IsChecked = App.AnimatedBackground};
 				CM_Animated_Background.Click += (sender, e) => CM_AnimatedBackground_Click(sender, e);
 				OptionsContextMenu.Items.Add(CM_Animated_Background);
 				var CM_ShowLog = new MenuItem{Header = App.TextStrings["contextmenu_show_log"], InputGestureText = "Ctrl+L"};
@@ -542,7 +542,7 @@ namespace BetterHI3Launcher
 				CM_Language_Contribute.Click += (sender, e) => BpUtility.StartProcess(OnlineVersionInfo["launcher_info"]["links"]["language_contribute"], null, App.LauncherRootPath, true);
 				CM_Language.Items.Add(CM_Language_Contribute);
 				OptionsContextMenu.Items.Add(CM_Language);
-				var CM_About = new MenuItem{Header = App.TextStrings["contextmenu_about"], InputGestureText = "Ctrl+A"};
+				var CM_About = new MenuItem{Header = App.TextStrings["contextmenu_about"]};
 				CM_About.Click += (sender, e) => CM_About_Click(sender, e);
 				OptionsContextMenu.Items.Add(CM_About);
 
@@ -673,9 +673,9 @@ namespace BetterHI3Launcher
 				FeedbackCommand.InputGestures.Add(new KeyGesture(Key.F, ModifierKeys.Control));
 				ChangelogCommand.InputGestures.Add(new KeyGesture(Key.C, ModifierKeys.Control));
 				CustomBackgroundCommand.InputGestures.Add(new KeyGesture(Key.B, ModifierKeys.Control));
+				AnimatedBackgroundCommand.InputGestures.Add(new KeyGesture(Key.A, ModifierKeys.Control));
 				ToggleLogCommand.InputGestures.Add(new KeyGesture(Key.L, ModifierKeys.Control));
 				ToggleSoundsCommand.InputGestures.Add(new KeyGesture(Key.S, ModifierKeys.Control));
-				AboutCommand.InputGestures.Add(new KeyGesture(Key.A, ModifierKeys.Control));
 
 				App.NeedsUpdate = !App.DisableAutoUpdate && LauncherUpdateCheck();
 				if(!App.DisableTranslations)
