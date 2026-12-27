@@ -359,15 +359,31 @@ namespace BetterHI3Launcher
 						File.Move(file, Path.Combine(App.LauncherBackgroundsPath, Path.GetFileName(file)));
 					}
 				}catch{}
-				string background_image_path = DownloadBackgroundFile(background_image_url, "background image");
+				string background_image_path = null;
+				officialBackgroundImageUrl = background_image_url;
+				if(!string.IsNullOrEmpty(background_image_url))
+				{
+					if(!App.AnimatedBackground)
+					{
+						background_image_path = DownloadBackgroundFile(background_image_url, "background image");
+					}
+					else
+					{
+						string cached_image_path = GetBackgroundFilePath(background_image_url);
+						if(File.Exists(cached_image_path) && string.Equals(BpUtility.CalculateMD5(cached_image_path), GetBackgroundFileMd5(background_image_url), StringComparison.OrdinalIgnoreCase))
+						{
+							background_image_path = cached_image_path;
+						}
+					}
+				}
 				string background_video_path = DownloadBackgroundFile(background_video_url, "background video");
 				string background_theme_path = DownloadBackgroundFile(background_theme_url, "background theme");
 				Dispatcher.BeginInvoke(new Action(() =>
 				{
-					if(!string.IsNullOrEmpty(background_image_path) && File.Exists(background_image_path))
+					officialBackgroundImagePath = !string.IsNullOrEmpty(background_image_path) && File.Exists(background_image_path) ? background_image_path : null;
+					if(officialBackgroundImagePath != null)
 					{
-						Resources["BackgroundImage"] = new BitmapImage(new Uri(background_image_path));
-						officialBackgroundImagePath = background_image_path;
+						Resources["BackgroundImage"] = new BitmapImage(new Uri(officialBackgroundImagePath));
 					}
 					officialBackgroundVideoPath = !string.IsNullOrEmpty(background_video_path) && File.Exists(background_video_path) ? background_video_path : null;
 					officialBackgroundThemePath = !string.IsNullOrEmpty(background_theme_path) && File.Exists(background_theme_path) ? background_theme_path : null;
@@ -388,15 +404,24 @@ namespace BetterHI3Launcher
 			}
 		}
 
+		private string GetBackgroundFilePath(string url)
+		{
+			return Path.Combine(App.LauncherBackgroundsPath, BpUtility.GetFileNameFromUrl(url));
+		}
+
+		private string GetBackgroundFileMd5(string url)
+		{
+			return BpUtility.GetFileNameFromUrl(url).Split('_')[0].ToUpper();
+		}
+
 		private string DownloadBackgroundFile(string url, string description)
 		{
 			if(string.IsNullOrEmpty(url))
 			{
 				return null;
 			}
-			string name = BpUtility.GetFileNameFromUrl(url);
-			string path = Path.Combine(App.LauncherBackgroundsPath, name);
-			string expected_md5 = name.Split('_')[0].ToUpper();
+			string path = GetBackgroundFilePath(url);
+			string expected_md5 = GetBackgroundFileMd5(url);
 			bool Validate()
 			{
 				if(File.Exists(path))

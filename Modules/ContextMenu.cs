@@ -693,6 +693,24 @@ namespace BetterHI3Launcher
 			ToggleLog(item.IsChecked);
 		}
 
+		private void EnsureOfficialBackgroundImage()
+		{
+			if(!string.IsNullOrEmpty(officialBackgroundImagePath) && File.Exists(officialBackgroundImagePath))
+			{
+				return;
+			}
+			if(string.IsNullOrEmpty(officialBackgroundImageUrl))
+			{
+				return;
+			}
+			string path = DownloadBackgroundFile(officialBackgroundImageUrl, "background image");
+			if(!string.IsNullOrEmpty(path) && File.Exists(path))
+			{
+				Resources["BackgroundImage"] = new BitmapImage(new Uri(path));
+				officialBackgroundImagePath = path;
+			}
+		}
+
 		private void CM_AnimatedBackground_Click(object sender, RoutedEventArgs e)
 		{
 			var item = sender as MenuItem;
@@ -706,6 +724,10 @@ namespace BetterHI3Launcher
 			catch(Exception ex)
 			{
 				Log($"Failed to write value with key AnimatedBackground to registry:\n{ex}", true, 1);
+			}
+			if(!App.AnimatedBackground)
+			{
+				EnsureOfficialBackgroundImage();
 			}
 			ApplyOfficialBackground();
 		}
@@ -1071,22 +1093,26 @@ namespace BetterHI3Launcher
 				BackgroundThemeImage.Visibility = Visibility.Collapsed;
 				return;
 			}
+			bool has_image = !string.IsNullOrEmpty(officialBackgroundImagePath) && File.Exists(officialBackgroundImagePath);
 			bool use_video = App.AnimatedBackground && !string.IsNullOrEmpty(officialBackgroundVideoPath) && File.Exists(officialBackgroundVideoPath);
 			BackgroundMedia.Stop();
 			BackgroundMedia.Source = null;
 			BackgroundMedia.Visibility = Visibility.Collapsed;
-			BackgroundImage.Visibility = Visibility.Collapsed;
+			if(has_image)
+			{
+				XamlAnimatedGif.AnimationBehavior.SetSourceUri(BackgroundImage, null);
+				BackgroundImage.Source = (BitmapImage)Resources["BackgroundImage"];
+				BackgroundImage.Visibility = Visibility.Visible;
+			}
+			else
+			{
+				BackgroundImage.Visibility = Visibility.Collapsed;
+			}
 			if(use_video)
 			{
 				BackgroundMedia.Source = new Uri(officialBackgroundVideoPath);
 				BackgroundMedia.Visibility = Visibility.Visible;
 				BackgroundMedia.Play();
-			}
-			else if(!string.IsNullOrEmpty(officialBackgroundImagePath) && File.Exists(officialBackgroundImagePath))
-			{
-				XamlAnimatedGif.AnimationBehavior.SetSourceUri(BackgroundImage, null);
-				BackgroundImage.Source = (BitmapImage)Resources["BackgroundImage"];
-				BackgroundImage.Visibility = Visibility.Visible;
 			}
 			if(!string.IsNullOrEmpty(officialBackgroundThemePath) && File.Exists(officialBackgroundThemePath))
 			{

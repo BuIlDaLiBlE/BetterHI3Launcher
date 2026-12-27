@@ -43,7 +43,7 @@ namespace BetterHI3Launcher
 		public DynamicJson HYPGameSophonData, OnlineVersionInfo;
 		public DynamicJson GameGraphicSettings, GameScreenSettings;
 		bool customBackgroundActive;
-		string officialBackgroundImagePath, officialBackgroundVideoPath, officialBackgroundThemePath;
+		string officialBackgroundImageUrl, officialBackgroundImagePath, officialBackgroundVideoPath, officialBackgroundThemePath;
 		LauncherStatus _status;
 		HI3Server _gameserver;
 		CancellationTokenSource token;
